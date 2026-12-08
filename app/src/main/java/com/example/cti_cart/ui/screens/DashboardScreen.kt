@@ -1,26 +1,48 @@
 package com.example.cti_cart.ui.screens
 
 import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.text.style.TextAlign
+import com.example.cti_cart.data.model.Quote
+import com.example.cti_cart.data.model.RFQ
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiIconButton
+import com.example.cti_cart.ui.designsystem.GradientCard
+import com.example.cti_cart.ui.designsystem.IconBadge
+import com.example.cti_cart.ui.designsystem.KpiTile
+import com.example.cti_cart.ui.designsystem.RoleBadge
+import com.example.cti_cart.ui.designsystem.SectionHeader
+import com.example.cti_cart.ui.designsystem.SpecChip
+import com.example.cti_cart.ui.designsystem.accentBrush
+import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
+import com.example.cti_cart.ui.theme.ThemeMode
+import com.example.cti_cart.ui.theme.ThemePrefs
+import com.example.cti_cart.ui.theme.White
+import com.google.firebase.firestore.ListenerRegistration
+import java.util.Calendar
+
 // -------------------- COMMON --------------------
 
 fun logout(navController: NavController) {
@@ -28,17 +50,34 @@ fun logout(navController: NavController) {
     clearStackAndNavigate(navController, "welcome")
 }
 
-// 🔥 UPDATED HEADER WITH USERNAME
+private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Good morning"
+    in 12..16 -> "Good afternoon"
+    else -> "Good evening"
+}
+
+private fun initials(name: String): String =
+    name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+        .ifBlank { "U" }
+
+/**
+ * Dashboard header: avatar + greeting + user name, Switch role, and a menu with
+ * the System / Light / Dark theme choice and Logout.
+ */
 @Composable
 fun DashboardHeader(
     title: String,
     navController: NavController,
     showSwitch: Boolean = true,
-    showUserName: Boolean = false
+    showUserName: Boolean = false,
+    supplier: Boolean = false
 ) {
     var userName by remember { mutableStateOf("Loading...") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val c = CtiTheme.colors
 
-    // 🔥 Fetch username
+    // Fetch username
     LaunchedEffect(Unit) {
         val userId = FirebaseRepository.auth.currentUser?.uid
 
@@ -55,216 +94,303 @@ fun DashboardHeader(
         }
     }
 
-    Column {
-
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 10.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            Row {
-                if (showSwitch) {
-                    TextButton(onClick = {
-                        clearStackAndNavigate(navController, "role")
-                    }) {
-                        Text("Switch")
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(accentBrush()),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (userName == "Loading...") "" else initials(userName),
+                    color = White,
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(greeting(), style = MaterialTheme.typography.labelMedium, color = c.inkMute)
+                Text(
+                    if (showUserName) userName else title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (showSwitch) {
+                CtiIconButton(
+                    Icons.Filled.SwapHoriz, "Switch role",
+                    onClick = { clearStackAndNavigate(navController, "role") }
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Box {
+                CtiIconButton(Icons.Filled.MoreVert, "Menu", onClick = { menuOpen = true })
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    containerColor = c.surface
+                ) {
+                    Text(
+                        "Theme",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.inkMute,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                    ThemeMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(mode.label, style = MaterialTheme.typography.bodyLarge) },
+                            leadingIcon = {
+                                RadioButton(
+                                    selected = ThemePrefs.mode == mode,
+                                    onClick = null,
+                                    colors = RadioButtonDefaults.colors(selectedColor = c.accentOnSurface)
+                                )
+                            },
+                            onClick = {
+                                ThemePrefs.set(context, mode)
+                                menuOpen = false
+                            }
+                        )
                     }
-                }
-
-                TextButton(onClick = {
-                    logout(navController)
-                }) {
-                    Text("Logout")
+                    HorizontalDivider(color = c.hairline)
+                    DropdownMenuItem(
+                        text = { Text("Log out", style = MaterialTheme.typography.bodyLarge) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
+                        onClick = {
+                            menuOpen = false
+                            logout(navController)
+                        }
+                    )
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        RoleBadge(supplier)
+    }
+}
 
-        // 🔥 Username below title
-        if (showUserName) {
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Hi, $userName 👋",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+/** Grid tile used on both dashboards. */
+@Composable
+fun DashboardTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    soon: Boolean = false,
+    onClick: () -> Unit
+) {
+    val c = CtiTheme.colors
+    if (highlighted) {
+        GradientCard(
+            modifier = modifier.height(132.dp),
+            brush = accentBrush(),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            contentPadding = 16.dp,
+            onClick = onClick
+        ) {
+            IconBadge(icon, White, container = White.copy(alpha = 0.22f))
+            Spacer(Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleSmall, color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } else {
+        CtiCard(modifier = modifier.height(132.dp), onClick = onClick) {
+            Row(verticalAlignment = Alignment.Top) {
+                IconBadge(icon, if (soon) c.inkMute else c.accentOnSurface)
+                Spacer(Modifier.weight(1f))
+                if (soon) SpecChip("Soon")
+            }
+            Spacer(Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkMute, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+/** "Action needed" banner. */
+@Composable
+private fun ActionBanner(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
+    val c = CtiTheme.colors
+    CtiCard(
+        modifier = Modifier.fillMaxWidth(),
+        color = c.accent.copy(alpha = if (c.isDark) 0.16f else 0.09f).compositeOverSurface(c.surface),
+        onClick = onClick,
+        contentPadding = 14.dp
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(c.accent),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, tint = White, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = c.accentOnSurface)
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.Color.compositeOverSurface(surface: androidx.compose.ui.graphics.Color) =
+    androidx.compose.ui.graphics.Color(
+        red = red * alpha + surface.red * (1 - alpha),
+        green = green * alpha + surface.green * (1 - alpha),
+        blue = blue * alpha + surface.blue * (1 - alpha),
+        alpha = 1f
+    )
 
 // -------------------- SUPPLIER DASHBOARD --------------------
 
 @Composable
 fun SupplierDashboardScreen(navController: NavController) {
+    RoleTheme(supplier = true) { SupplierDashboardContent(navController) }
+}
+
+@Composable
+private fun SupplierDashboardContent(navController: NavController) {
 
     var showHistory by remember { mutableStateOf(false) }
+    var openRfqs by remember { mutableStateOf<Int?>(null) }
+    var myQuotes by remember { mutableStateOf<List<Quote>?>(null) }
+    val c = CtiTheme.colors
+
+    // Read-only counts for the KPI strip (same queries the RFQ / quote screens use).
+    LaunchedEffect(Unit) {
+        FirebaseRepository.getAllRFQs { openRfqs = it.size }
+    }
+    DisposableEffect(Unit) {
+        val listener: ListenerRegistration? = FirebaseRepository.listenToMyQuotes(
+            onResult = { myQuotes = it },
+            onFailure = { myQuotes = emptyList() }
+        )
+        onDispose { listener?.remove() }
+    }
+
+    val pending = myQuotes?.count { it.status.equals("Pending", true) }
+    val accepted = myQuotes?.count { it.status.equals("Accepted", true) }
+    val negotiating = myQuotes?.firstOrNull { it.status.equals("Negotiation", true) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp)
+            .background(c.background)
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
     ) {
 
         DashboardHeader(
             title = "Supplier Dashboard",
             navController = navController,
-            showUserName = true
+            showUserName = true,
+            supplier = true
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        Text(
-            text = "Welcome back!",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.Gray
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // FIRST ROW
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            DashboardCard(
-                title = "Add/View Details",
-                icon = Icons.Default.Edit,
-                color = Color(0xFF1976D2),
-                modifier = Modifier.weight(1f)
-            ) {
-                navController.navigate("add_details")
-            }
-
-            DashboardCard(
-                title = "Add/View Machines",
-                icon = Icons.Default.Build,
-                color = Color(0xFF388E3C),
-                modifier = Modifier.weight(1f)
-            ) {
-                navController.navigate("add_machine")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // SECOND ROW
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-
-            DashboardCard(
-                title = "Buyer RFQs",
-                icon = Icons.Default.List,
-                color = Color(0xFF8E24AA),
-                modifier = Modifier.weight(1f)
-            ) {
+            KpiTile(openRfqs, "Open RFQs", Icons.Filled.Search, c.accentOnSurface, Modifier.weight(1f).enterAnimation(0)) {
                 navController.navigate("buyer_rfqs")
             }
-
-            DashboardCard(
-                title = "My Quotes",
-                icon = Icons.Default.RequestQuote,
-                color = Color(0xFF1565C0),
-                modifier = Modifier.weight(1f)
-            ) {
+            KpiTile(pending, "Quotes pending", Icons.Filled.Schedule, c.status.pending.content, Modifier.weight(1f).enterAnimation(1)) {
+                navController.navigate("my_quotes")
+            }
+            KpiTile(accepted, "Quotes won", Icons.Filled.CheckCircle, c.status.accepted.content, Modifier.weight(1f).enterAnimation(2)) {
                 navController.navigate("my_quotes")
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // THIRD ROW
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            DashboardCard(
-                title = if (showHistory) "History ▲" else "History ▼",
-                icon = Icons.Default.History,
-                color = Color(0xFFF57C00),
-                modifier = Modifier.weight(1f)
-            ) {
-                showHistory = !showHistory
+        if (myQuotes != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(Modifier.padding(horizontal = 20.dp).enterAnimation(3)) {
+                if (negotiating != null) {
+                    ActionBanner(
+                        "Buyer wants to negotiate",
+                        negotiating.partName.ifBlank { "Open My quotes to respond" },
+                        Icons.Filled.SwapHoriz
+                    ) { navController.navigate("my_quotes") }
+                } else if (myQuotes.isNullOrEmpty()) {
+                    ActionBanner(
+                        "Send your first quote",
+                        "Browse RFQs from buyers near you",
+                        Icons.Filled.Bolt
+                    ) { navController.navigate("buyer_rfqs") }
+                }
             }
-
-            Spacer(modifier = Modifier.weight(1f))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (showHistory) {
-            Text(
-                text = "Activity History",
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Recent supplier activity will be shown here.",
-                color = Color.Gray
-            )
-        }
-    }
-}
-
-// -------------------- DASHBOARD CARD --------------------
-@Composable
-fun DashboardCard(
-    title: String,
-    icon: ImageVector,
-    color: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = color
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 6.dp
-        ),
-        modifier = modifier
-            .height(120.dp)
-    ) {
+        Spacer(modifier = Modifier.height(22.dp))
+        SectionHeader("Your workshop", Modifier.padding(horizontal = 20.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            Modifier.padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DashboardTile(
+                    "Machines", "Add or view machines", Icons.Filled.PrecisionManufacturing,
+                    Modifier.weight(1f).enterAnimation(4), highlighted = true
+                ) { navController.navigate("add_machine") }
+                DashboardTile(
+                    "Company details", "Add or view details", Icons.Filled.Business,
+                    Modifier.weight(1f).enterAnimation(5)
+                ) { navController.navigate("add_details") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DashboardTile(
+                    "Buyer RFQs", openRfqs?.let { "$it open" } ?: "Find work nearby", Icons.AutoMirrored.Filled.List,
+                    Modifier.weight(1f).enterAnimation(6)
+                ) { navController.navigate("buyer_rfqs") }
+                DashboardTile(
+                    "My quotes", myQuotes?.let { "${it.size} sent" } ?: "Track your quotes", Icons.Filled.RequestQuote,
+                    Modifier.weight(1f).enterAnimation(7)
+                ) { navController.navigate("my_quotes") }
+            }
 
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = Color.White,
-                modifier = Modifier.size(30.dp)
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                lineHeight = 16.sp
-            )
+            CtiCard(
+                Modifier.fillMaxWidth().animateContentSize().enterAnimation(8),
+                onClick = { showHistory = !showHistory }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Filled.History, c.accentOnSurface, size = 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Activity history", style = MaterialTheme.typography.titleSmall, color = c.ink, modifier = Modifier.weight(1f))
+                    Icon(
+                        if (showHistory) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (showHistory) "Collapse" else "Expand",
+                        tint = c.inkMute
+                    )
+                }
+                if (showHistory) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Recent supplier activity will be shown here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.inkDim
+                    )
+                }
+            }
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -272,111 +398,116 @@ fun DashboardCard(
 
 @Composable
 fun BuyerDashboardScreen(navController: NavController) {
+    RoleTheme(supplier = false) { BuyerDashboardContent(navController) }
+}
+
+@Composable
+private fun BuyerDashboardContent(navController: NavController) {
 
     val context = LocalContext.current
     val comingSoon: (String) -> Unit = { feature ->
         Toast.makeText(context, "$feature is coming soon", Toast.LENGTH_SHORT).show()
     }
+    val c = CtiTheme.colors
+    var myRfqs by remember { mutableStateOf<List<RFQ>?>(null) }
+
+    // Read-only counts for the KPI strip (same query My RFQs uses).
+    LaunchedEffect(Unit) {
+        FirebaseRepository.getMyRFQs { myRfqs = it }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp)
+            .background(c.background)
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
     ) {
 
-        // 🔥 UPDATED HEADER CALL
         DashboardHeader(
             title = "Buyer Dashboard",
             navController = navController,
-            showUserName = true // 👈 IMPORTANT
+            showUserName = true,
+            supplier = false
         )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            KpiTile(myRfqs?.size, "RFQs posted", Icons.Filled.Description, c.accentOnSurface, Modifier.weight(1f).enterAnimation(0)) {
+                navController.navigate("my_rfqs")
+            }
+            KpiTile(
+                myRfqs?.count { it.status.equals("Open", true) }, "Open RFQs", Icons.Filled.Schedule,
+                c.status.pending.content, Modifier.weight(1f).enterAnimation(1)
+            ) { navController.navigate("my_rfqs") }
+            KpiTile(
+                myRfqs?.sumOf { it.interestedSuppliers.size }, "Shops interested", Icons.Filled.Storefront,
+                c.status.accepted.content, Modifier.weight(1f).enterAnimation(2)
+            ) { navController.navigate("my_rfqs") }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TwoCardRow(
-            "POST NEW JOB",
-            Color(0xFF1976D2),
-            { navController.navigate("post_job") },
-
-            "My RFQs",
-            Color(0xFF388E3C),
-            { navController.navigate("my_rfqs") }
-        )
-
-        TwoCardRow(
-            "Orders",
-            Color(0xFFF57C00),
-            { comingSoon("Orders") },
-
-            "Saved Suppliers",
-            Color(0xFF7B1FA2),
-            { comingSoon("Saved Suppliers") }
-        )
-
-        TwoCardRow(
-            "Browse Suppliers",
-            Color(0xFFD32F2F),
-            { comingSoon("Browse Suppliers") },
-
-            "Messages",
-            Color(0xFF455A64),
-            { comingSoon("Messages") }
-        )
-    }
-}
-
-// -------------------- REUSABLE UI --------------------
-
-@Composable
-fun TwoCardRow(
-    title1: String,
-    color1: Color,
-    onClick1: () -> Unit,
-    title2: String,
-    color2: Color,
-    onClick2: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-
-        ActionCard(title1, color1, Modifier.weight(1f), onClick1)
-
-        if (title2.isNotEmpty()) {
-            ActionCard(title2, color2, Modifier.weight(1f), onClick2)
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
-        }
-    }
-
-    Spacer(modifier = Modifier.height(12.dp))
-}
-
-@Composable
-fun ActionCard(
-    title: String,
-    color: Color,
-    modifier: Modifier,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = modifier
-            .height(110.dp)
-            .clickable(enabled = title.isNotEmpty()) { onClick() },
-        colors = CardDefaults.cardColors(containerColor = color),
-        elevation = CardDefaults.cardElevation(6.dp)
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+        GradientCard(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .fillMaxWidth()
+                .enterAnimation(3),
+            onClick = { navController.navigate("post_job") }
         ) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 15.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Need a part made?", style = MaterialTheme.typography.titleLarge, color = White)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Post a drawing and get quotes from machine shops near you.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = White.copy(alpha = 0.85f)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(White),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Add, "Post new job", tint = c.accent, modifier = Modifier.size(28.dp))
+                }
+            }
         }
+
+        Spacer(modifier = Modifier.height(22.dp))
+        SectionHeader("Your workspace", Modifier.padding(horizontal = 20.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(
+            Modifier.padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DashboardTile(
+                    "Post new job", "Upload a drawing", Icons.Filled.UploadFile,
+                    Modifier.weight(1f).enterAnimation(4), highlighted = true
+                ) { navController.navigate("post_job") }
+                DashboardTile(
+                    "My RFQs", myRfqs?.let { "${it.size} posted" } ?: "Quotes and drawings", Icons.AutoMirrored.Filled.List,
+                    Modifier.weight(1f).enterAnimation(5)
+                ) { navController.navigate("my_rfqs") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DashboardTile("Orders", "Track production", Icons.Filled.LocalShipping, Modifier.weight(1f).enterAnimation(6), soon = true) { comingSoon("Orders") }
+                DashboardTile("Saved suppliers", "Your shortlist", Icons.Filled.Bookmark, Modifier.weight(1f).enterAnimation(7), soon = true) { comingSoon("Saved Suppliers") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DashboardTile("Browse suppliers", "Shops near you", Icons.Filled.Storefront, Modifier.weight(1f).enterAnimation(8), soon = true) { comingSoon("Browse Suppliers") }
+                DashboardTile("Messages", "Chats with shops", Icons.Filled.Chat, Modifier.weight(1f).enterAnimation(9), soon = true) { comingSoon("Messages") }
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
