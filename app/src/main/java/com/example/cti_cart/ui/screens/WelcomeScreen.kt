@@ -22,7 +22,6 @@ import androidx.compose.ui.layout.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import com.example.cti_cart.ui.theme.PrimaryBlue
 import com.example.cti_cart.R
 
 

@@ -1,58 +1,109 @@
 package com.example.cti_cart.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val LightScheme = lightColorScheme(
+    primary = Cobalt,
+    onPrimary = White,
+    primaryContainer = Color(0xFFE3EAFF),
+    onPrimaryContainer = CobaltDeep,
+    secondary = Emerald,
+    onSecondary = White,
+    secondaryContainer = Color(0xFFDDF5EC),
+    onSecondaryContainer = EmeraldDeep,
+    tertiary = CobaltLight,
+    background = Paper,
+    onBackground = Ink,
+    surface = PaperRaised,
+    onSurface = Ink,
+    surfaceVariant = PaperTint,
+    onSurfaceVariant = InkDim,
+    surfaceContainerLowest = PaperRaised,
+    surfaceContainerLow = PaperRaised,
+    surfaceContainer = PaperRaised,
+    surfaceContainerHigh = PaperRaised,
+    surfaceContainerHighest = PaperTint,
+    outline = Color(0xFFD5DCF5),
+    outlineVariant = Hairline,
+    error = ErrorRed,
+    onError = White
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val DarkScheme = darkColorScheme(
+    primary = CobaltSoft,
+    onPrimary = Ink,
+    primaryContainer = Color(0xFF1C2A5C),
+    onPrimaryContainer = Color(0xFFDCE4FF),
+    secondary = EmeraldLight,
+    onSecondary = Ink,
+    secondaryContainer = Color(0xFF0E3328),
+    onSecondaryContainer = Color(0xFFBDF3E0),
+    tertiary = CobaltLight,
+    background = Night,
+    onBackground = Mist,
+    surface = NightRaised,
+    onSurface = Mist,
+    surfaceVariant = NightTint,
+    onSurfaceVariant = MistDim,
+    surfaceContainerLowest = Night,
+    surfaceContainerLow = NightRaised,
+    surfaceContainer = NightRaised,
+    surfaceContainerHigh = NightTint,
+    surfaceContainerHighest = NightTint,
+    outline = Color(0xFF34436A),
+    outlineVariant = NightHairline,
+    error = ErrorRedDark,
+    onError = Ink
 )
+
+val LocalCtiColors = staticCompositionLocalOf { lightCtiColors() }
+
+object CtiTheme {
+    val colors: CtiColors
+        @Composable @ReadOnlyComposable get() = LocalCtiColors.current
+}
 
 @Composable
+fun isAppInDarkTheme(): Boolean = when (ThemePrefs.mode) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+/**
+ * App theme. Brand colours only: dynamic (wallpaper) colour is intentionally off.
+ */
+@Composable
 fun CTICARTTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = isAppInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val reducedMotion = rememberReducedMotion()
+    CompositionLocalProvider(
+        LocalCtiColors provides if (darkTheme) darkCtiColors() else lightCtiColors(),
+        LocalReducedMotion provides reducedMotion
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkScheme else LightScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
     }
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+/** Swap the accent to the role colour (emerald for suppliers, cobalt for buyers). */
+@Composable
+fun RoleTheme(supplier: Boolean, content: @Composable () -> Unit) {
+    val base = LocalCtiColors.current
+    val colors = if (base.isDark) darkCtiColors(supplier) else lightCtiColors(supplier)
+    CompositionLocalProvider(LocalCtiColors provides colors, content = content)
 }

@@ -12,7 +12,24 @@ import com.example.cti_cart.ui.screens.OtpLoginScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+import com.example.cti_cart.ui.theme.CTICARTTheme
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.LocalReducedMotion
+import com.example.cti_cart.ui.theme.ThemePrefs
+import com.example.cti_cart.ui.theme.isAppInDarkTheme
 import androidx.navigation.compose.*
 import com.cti.app.ui.screens.ChatScreen
 import com.example.cti_cart.ui.screens.AddDetailsScreen
@@ -33,10 +50,47 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ThemePrefs.load(this)
         setContent {
+            val dark = isAppInDarkTheme()
+            DisposableEffect(dark) {
+                val transparent = android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(
+                    statusBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                    else SystemBarStyle.light(transparent, transparent),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                    else SystemBarStyle.light(transparent, transparent)
+                )
+                onDispose { }
+            }
+            CTICARTTheme(darkTheme = dark) {
             val navController = rememberNavController()
+            val reduced = LocalReducedMotion.current
+            val ms = 320
 
-            NavHost(navController = navController, startDestination = "splash") {
+            NavHost(
+                navController = navController,
+                startDestination = "splash",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CtiTheme.colors.background),
+                enterTransition = {
+                    if (reduced) EnterTransition.None
+                    else slideInHorizontally(tween(ms)) { it / 6 } + fadeIn(tween(ms))
+                },
+                exitTransition = {
+                    if (reduced) ExitTransition.None
+                    else slideOutHorizontally(tween(ms)) { -it / 10 } + fadeOut(tween(ms / 2))
+                },
+                popEnterTransition = {
+                    if (reduced) EnterTransition.None
+                    else slideInHorizontally(tween(ms)) { -it / 10 } + fadeIn(tween(ms))
+                },
+                popExitTransition = {
+                    if (reduced) ExitTransition.None
+                    else slideOutHorizontally(tween(ms)) { it / 6 } + fadeOut(tween(ms / 2))
+                }
+            ) {
 
                 composable("splash") {
                     SplashScreen(navController)
@@ -132,13 +186,15 @@ class MainActivity : ComponentActivity() {
                         backStackEntry.arguments?.getString("chatId") ?: ""
 
                     ChatScreen(
-                        chatId = chatId
+                        chatId = chatId,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable("otp") {
                     OtpLoginScreen(navController)
                 }
 
+            }
             }
         }
     }
