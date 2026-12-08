@@ -34,13 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiIconButton
-import com.example.cti_cart.ui.designsystem.HeroGlow
 import com.example.cti_cart.ui.designsystem.LineArt
 import com.example.cti_cart.ui.designsystem.LineArtImage
 import com.example.cti_cart.ui.designsystem.Wordmark
@@ -61,13 +62,20 @@ fun CobaltHero(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius))
-            .background(c.brandDeep)
+            .drawBehind {
+                drawRect(c.brandDeep)
+                val r = size.maxDimension * 0.9f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(c.brandLight, c.brand, c.brandDeep),
+                        center = Offset.Zero,
+                        radius = r
+                    ),
+                    radius = r,
+                    center = Offset.Zero
+                )
+            }
     ) {
-        HeroGlow(
-            colors = listOf(c.brandLight, c.brand, c.brandDeep),
-            modifier = Modifier.fillMaxSize(),
-            center = Offset(0f, 0f)
-        )
         content()
     }
 }

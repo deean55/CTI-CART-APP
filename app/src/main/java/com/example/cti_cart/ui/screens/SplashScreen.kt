@@ -147,7 +147,7 @@ fun SplashScreen(navController: NavController) {
             val page = pagerState.currentPage
             CtiButton(
                 text = if (page == pages.lastIndex) "Get started" else "Next",
-                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                trailingIcon = Icons.AutoMirrored.Filled.ArrowForward,
                 onClick = {
                     if (page == pages.lastIndex) {
                         goToWelcome()

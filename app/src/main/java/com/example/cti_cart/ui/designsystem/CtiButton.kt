@@ -81,7 +81,8 @@ fun CtiButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     loading: Boolean = false,
-    height: Dp = 56.dp
+    height: Dp = 56.dp,
+    trailingIcon: ImageVector? = null
 ) {
     val c = CtiTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -150,6 +151,10 @@ fun CtiButton(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (trailingIcon != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(trailingIcon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
                 }
             }
         }

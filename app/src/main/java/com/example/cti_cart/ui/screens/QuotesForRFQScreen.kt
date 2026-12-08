@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -204,7 +203,7 @@ private fun QuoteCard(
             ) {
                 CtiButton(
                     text = "Accept",
-                    icon = Icons.Filled.Check,
+                    icon = if (quote.status == "Pending") null else Icons.Filled.Check,
                     loading = isUpdating,
                     height = 50.dp,
                     modifier = Modifier.weight(1f),
@@ -214,7 +213,6 @@ private fun QuoteCard(
                 if (quote.status == "Pending") {
                     CtiButton(
                         text = "Negotiate",
-                        icon = Icons.Filled.SwapHoriz,
                         style = CtiButtonStyle.Secondary,
                         enabled = !isUpdating,
                         height = 50.dp,
