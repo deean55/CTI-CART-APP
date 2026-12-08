@@ -6,6 +6,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiFilterChip
+import com.example.cti_cart.ui.designsystem.CtiIconButton
+import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.EmptyState
+import com.example.cti_cart.ui.designsystem.SkeletonList
+import com.example.cti_cart.ui.designsystem.StatusChip
+import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
+import java.util.Locale
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,6 +51,11 @@ data class RFQWithDistance(
 )
 @Composable
 fun BuyerRFQsScreen(navController: NavController) {
+    RoleTheme(supplier = true) { BuyerRFQsContent(navController) }
+}
+
+@Composable
+private fun BuyerRFQsContent(navController: NavController) {
 
     var rfqList by remember {
         mutableStateOf<List<RFQWithDistance>>(emptyList())
@@ -169,69 +192,36 @@ fun BuyerRFQsScreen(navController: NavController) {
     }.sortedBy { it.distanceKm }
 
 
+
+    val c = CtiTheme.colors
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp)
+            .background(c.background)
     ) {
 
-        Row {
-            IconButton(
-                onClick = { navController.popBackStack() }
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null
-                )
-            }
-
-            Text(
-                "Buyer RFQs",
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
+        CtiTopBar(
+            title = "Buyer RFQs",
+            subtitle = if (isLoading) "Finding jobs near you" else "${filteredRfqs.size} jobs · nearest first",
+            onBack = { navController.popBackStack() }
+        )
 
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp)
         ) {
-
-            item {
-
-                FilterChip(
-                    selected = selectedFilter == "ALL",
-                    onClick = { selectedFilter = "ALL" },
-                    label = { Text("All RFQs") }
-                )
-            }
-
-
-            item {
-
-                FilterChip(
-                    selected = selectedFilter == "10KM",
-                    onClick = { selectedFilter = "10KM" },
-                    label = { Text("≤ 10 km") }
-                )
-            }
-
-            item {
-
-                FilterChip(
-                    selected = selectedFilter == "20KM",
-                    onClick = { selectedFilter = "20KM" },
-                    label = { Text("10-20 km") }
-                )
-            }
-
-            item {
-
-                FilterChip(
-                    selected = selectedFilter == "20PLUS",
-                    onClick = { selectedFilter = "20PLUS" },
-                    label = { Text("> 20 km") }
+            val filters = listOf(
+                "ALL" to "All RFQs",
+                "10KM" to "≤ 10 km",
+                "20KM" to "10–20 km",
+                "20PLUS" to "> 20 km"
+            )
+            items(filters) { (key, label) ->
+                CtiFilterChip(
+                    label = label,
+                    selected = selectedFilter == key,
+                    onClick = { selectedFilter = key }
                 )
             }
         }
@@ -241,220 +231,206 @@ fun BuyerRFQsScreen(navController: NavController) {
         when {
 
             isLoading -> {
-                CircularProgressIndicator()
+                SkeletonList(modifier = Modifier.padding(horizontal = 20.dp))
             }
 
             rfqList.isEmpty() -> {
-                Text("No RFQs available")
+                EmptyState(
+                    title = "No RFQs available",
+                    message = "New jobs from buyers will show up here."
+                )
+            }
+
+            filteredRfqs.isEmpty() -> {
+                EmptyState(
+                    title = "Nothing in this range",
+                    message = "Try a wider distance filter."
+                )
             }
 
             else -> {
 
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+                    modifier = Modifier.navigationBarsPadding()
                 ) {
 
-                    items(filteredRfqs) { item ->
+                    itemsIndexed(filteredRfqs, key = { _, it -> it.rfq.id.ifBlank { it.hashCode().toString() } }) { index, item ->
 
                         val rfq = item.rfq
+                        val submittedQuote = submittedQuotes[rfq.id]
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color(0xFFF3F0F7)
-                            ),
-                            elevation = CardDefaults.cardElevation(8.dp)
+                        val currentSupplierId =
+                            FirebaseRepository.auth.currentUser?.uid ?: ""
+
+                        val isInterested =
+                            rfq.interestedSuppliers.contains(currentSupplierId)
+
+                        CtiCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .enterAnimation(index)
                         ) {
 
-                            Column(
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-
-                                // TITLE + STATUS
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-
-                                    Text(
-                                        text = rfq.partName,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-
-                                    RFQStatusBadge(rfq.status)
-                                }
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Text("Qty: ${rfq.quantity}")
-                                Text("Machine: ${rfq.machine}")
-                                Text("Required By: ${formatDate(rfq.requiredBy)}")
-
-                                Text(
-                                    text = String.format(
-                                        "Distance: %.1f km",
-                                        item.distanceKm
-                                    ),
-                                    color = Color.DarkGray
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // FIRST ROW
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-
-                                    // VIEW DRAWING
-                                    if (rfq.fileUrl.isNotEmpty()) {
-
-                                        OutlinedButton(
-                                            modifier = Modifier.weight(1f),
-                                            onClick = {
-
-                                                val encodedUrl =
-                                                    Uri.encode(rfq.fileUrl)
-
-                                                navController.navigate(
-                                                    "viewer/$encodedUrl"
-                                                )
-                                            }
-                                        ) {
-                                            Text("Drawing")
-                                        }
-                                    }
-
-                                    // SEND / VIEW QUOTE
-                                    val submittedQuote = submittedQuotes[rfq.id]
-
-                                    Button(
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            if (submittedQuote != null) {
-                                                navController.navigate("my_quotes")
-                                            } else {
-                                                navController.navigate("new_quote/${rfq.id}")
-                                            }
-                                        }
-                                    ) {
-                                        Text(
-                                            if (submittedQuote != null)
-                                                "✓ Quote Submitted"
-                                            else
-                                                "Quote"
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                // SECOND ROW
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-
-                                    // INTERESTED
-                                    val currentSupplierId =
-                                        FirebaseRepository.auth.currentUser?.uid ?: ""
-
-                                    val isInterested =
-                                        rfq.interestedSuppliers.contains(currentSupplierId)
-
-                                    OutlinedButton(
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !isInterested,
-                                        onClick = {
-
-                                            val supplierId =
-                                                FirebaseRepository.auth.currentUser?.uid ?: ""
-
-                                            val buyerId = rfq.userId
-
-                                            val chatId = "${rfq.id}_${supplierId}"
-
-                                            Log.d("CHAT_DEBUG", "RFQ ID = ${rfq.id}")
-                                            Log.d("CHAT_DEBUG", "Buyer ID = $buyerId")
-                                            Log.d("CHAT_DEBUG", "Supplier ID = $supplierId")
-                                            Log.d("CHAT_DEBUG", "Chat ID = $chatId")
-
-                                            FirebaseRepository.firestore
-                                                .collection("rfqs")
-                                                .document(rfq.id)
-                                                .update(
-                                                    "interestedSuppliers",
-                                                    FieldValue.arrayUnion(currentSupplierId)
-                                                )
-                                                .addOnSuccessListener {
-
-                                                    Log.d("CHAT_DEBUG", "Interested saved")
-
-                                                    FirebaseRepository.firestore
-                                                        .collection("chats")
-                                                        .document(chatId)
-                                                        .set(
-                                                            hashMapOf(
-                                                                "rfqId" to rfq.id,
-                                                                "buyerId" to buyerId,
-                                                                "supplierId" to supplierId,
-                                                                "createdAt" to System.currentTimeMillis()
-                                                            )
-                                                        )
-                                                        .addOnSuccessListener {
-
-                                                            Log.d("CHAT_DEBUG", "Chat created successfully")
-
-                                                            navController.navigate("buyer_rfqs") {
-                                                                popUpTo("buyer_rfqs") {
-                                                                    inclusive = true
-                                                                }
-                                                            }
-                                                        }
-                                                        .addOnFailureListener { e ->
-                                                            Log.e(
-                                                                "CHAT_DEBUG",
-                                                                "Chat create failed",
-                                                                e
-                                                            )
-                                                        }
-                                                }
-                                                .addOnFailureListener { e ->
-                                                    Log.e(
-                                                        "CHAT_DEBUG",
-                                                        "Interested save failed",
-                                                        e
-                                                    )
-                                                }
-                                        }
-                                    ) {
-                                        Text(
-                                            if (isInterested)
-                                                "Interested ✓"
-                                            else
-                                                "Interested"
-                                        )
-                                    }
-
-                                    // CHAT BUYER
-                                    Button(
-                                        enabled = isInterested,
-                                        onClick = {
-                                            val supplierId =
-                                                FirebaseRepository.auth.currentUser?.uid ?: ""
-
-                                            val chatId = "${rfq.id}_${supplierId}"
+                            Row {
+                                RfqThumb(
+                                    hasDrawing = rfq.fileUrl.isNotEmpty(),
+                                    onClick = if (rfq.fileUrl.isNotEmpty()) {
+                                        {
+                                            val encodedUrl =
+                                                Uri.encode(rfq.fileUrl)
 
                                             navController.navigate(
-                                                "chat/$chatId"
+                                                "viewer/$encodedUrl"
                                             )
                                         }
-                                    ) {
-                                        Text("Chat")
+                                    } else null
+                                )
+
+                                Spacer(modifier = Modifier.width(14.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        Text(
+                                            text = rfq.partName.ifBlank { "Untitled part" },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = c.ink,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        if (submittedQuote != null) {
+                                            StatusChip(submittedQuote.status)
+                                        } else {
+                                            RFQStatusBadge(rfq.status)
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    RfqMetaChips(rfq)
                                 }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            RfqDueRow(
+                                requiredBy = rfq.requiredBy,
+                                trailing = String.format(Locale.getDefault(), "%.1f km", item.distanceKm)
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+
+                                // INTERESTED
+                                CtiButton(
+                                    text = if (isInterested) "Interested ✓" else "Interested",
+                                    style = CtiButtonStyle.Tonal,
+                                    height = 44.dp,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isInterested,
+                                    onClick = {
+
+                                        val supplierId =
+                                            FirebaseRepository.auth.currentUser?.uid ?: ""
+
+                                        val buyerId = rfq.userId
+
+                                        val chatId = "${rfq.id}_${supplierId}"
+
+                                        Log.d("CHAT_DEBUG", "RFQ ID = ${rfq.id}")
+                                        Log.d("CHAT_DEBUG", "Buyer ID = $buyerId")
+                                        Log.d("CHAT_DEBUG", "Supplier ID = $supplierId")
+                                        Log.d("CHAT_DEBUG", "Chat ID = $chatId")
+
+                                        FirebaseRepository.firestore
+                                            .collection("rfqs")
+                                            .document(rfq.id)
+                                            .update(
+                                                "interestedSuppliers",
+                                                FieldValue.arrayUnion(currentSupplierId)
+                                            )
+                                            .addOnSuccessListener {
+
+                                                Log.d("CHAT_DEBUG", "Interested saved")
+
+                                                FirebaseRepository.firestore
+                                                    .collection("chats")
+                                                    .document(chatId)
+                                                    .set(
+                                                        hashMapOf(
+                                                            "rfqId" to rfq.id,
+                                                            "buyerId" to buyerId,
+                                                            "supplierId" to supplierId,
+                                                            "createdAt" to System.currentTimeMillis()
+                                                        )
+                                                    )
+                                                    .addOnSuccessListener {
+
+                                                        Log.d("CHAT_DEBUG", "Chat created successfully")
+
+                                                        navController.navigate("buyer_rfqs") {
+                                                            popUpTo("buyer_rfqs") {
+                                                                inclusive = true
+                                                            }
+                                                        }
+                                                    }
+                                                    .addOnFailureListener { e ->
+                                                        Log.e(
+                                                            "CHAT_DEBUG",
+                                                            "Chat create failed",
+                                                            e
+                                                        )
+                                                    }
+                                            }
+                                            .addOnFailureListener { e ->
+                                                Log.e(
+                                                    "CHAT_DEBUG",
+                                                    "Interested save failed",
+                                                    e
+                                                )
+                                            }
+                                    }
+                                )
+
+                                // CHAT BUYER
+                                CtiIconButton(
+                                    icon = Icons.AutoMirrored.Filled.Chat,
+                                    contentDescription = "Chat",
+                                    enabled = isInterested,
+                                    tint = c.accentOnSurface,
+                                    size = 44.dp,
+                                    onClick = {
+                                        val supplierId =
+                                            FirebaseRepository.auth.currentUser?.uid ?: ""
+
+                                        val chatId = "${rfq.id}_${supplierId}"
+
+                                        navController.navigate(
+                                            "chat/$chatId"
+                                        )
+                                    }
+                                )
+
+                                // SEND / VIEW QUOTE
+                                CtiButton(
+                                    text = if (submittedQuote != null) "View quote" else "Quote",
+                                    style = if (submittedQuote != null) CtiButtonStyle.Secondary else CtiButtonStyle.Primary,
+                                    height = 44.dp,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        if (submittedQuote != null) {
+                                            navController.navigate("my_quotes")
+                                        } else {
+                                            navController.navigate("new_quote/${rfq.id}")
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
