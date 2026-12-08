@@ -1,50 +1,70 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.data.model.Quote
-import java.util.Locale
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiIconButton
+import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.EmptyState
+import com.example.cti_cart.ui.designsystem.InfoRow
+import com.example.cti_cart.ui.designsystem.QuoteJourney
+import com.example.cti_cart.ui.designsystem.SkeletonList
+import com.example.cti_cart.ui.designsystem.StatusChip
+import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
 
 @Composable
 fun QuotesForRFQScreen(
     navController: NavController,
     rfqId: String
 ) {
+    RoleTheme(supplier = false) { QuotesForRFQContent(navController, rfqId) }
+}
+
+@Composable
+private fun QuotesForRFQContent(
+    navController: NavController,
+    rfqId: String
+) {
     var quotes by remember { mutableStateOf<List<Quote>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf("") }
+    val c = CtiTheme.colors
 
     fun loadQuotes() {
         isLoading = true
@@ -69,44 +89,37 @@ fun QuotesForRFQScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(c.background)
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = { navController.popBackStack() }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
-            Column(modifier = Modifier.padding(top = 8.dp)) {
-                Text("Quotes", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "RFQ: $rfqId",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
+        CtiTopBar(
+            title = "Quotes",
+            subtitle = quotes.firstOrNull()?.partName?.takeIf { it.isNotBlank() } ?: "RFQ: $rfqId",
+            onBack = { navController.popBackStack() }
+        )
 
         when {
-            isLoading -> CircularProgressIndicator()
-            errorMessage.isNotEmpty() -> Text(
-                errorMessage,
-                color = MaterialTheme.colorScheme.error
+            isLoading && quotes.isEmpty() -> SkeletonList(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            errorMessage.isNotEmpty() -> EmptyState(
+                title = "Couldn't load quotes",
+                message = errorMessage,
+                actionText = "Try again",
+                onAction = { loadQuotes() }
             )
-            quotes.isEmpty() -> Text(
-                "No quotes received yet.",
-                color = Color.Gray
+            quotes.isEmpty() -> EmptyState(
+                title = "No quotes received yet.",
+                message = "Machine shops near you will send prices here. We'll list them as they arrive."
             )
             else -> LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
             ) {
-                items(quotes, key = { it.id }) { quote ->
+                itemsIndexed(quotes, key = { _, it -> it.id }) { index, quote ->
                     QuoteCard(
                         quote = quote,
+                        modifier = Modifier.enterAnimation(index),
                         onStatusChanged = { loadQuotes() }
                     )
                 }
@@ -118,144 +131,107 @@ fun QuotesForRFQScreen(
 @Composable
 private fun QuoteCard(
     quote: Quote,
+    modifier: Modifier = Modifier,
     onStatusChanged: () -> Unit
 ) {
     var isUpdating by remember(quote.id, quote.status) { mutableStateOf(false) }
     var actionError by remember(quote.id) { mutableStateOf("") }
+    val c = CtiTheme.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(6.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        quote.supplierName.ifBlank { "Supplier" },
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text("Part: ${quote.partName}")
-                }
+    fun update(status: String, fallbackError: String) {
+        isUpdating = true
+        actionError = ""
+        FirebaseRepository.updateQuoteStatus(
+            quoteId = quote.id,
+            status = status,
+            onSuccess = {
+                isUpdating = false
+                onStatusChanged()
+            },
+            onFailure = {
+                isUpdating = false
+                actionError = it.message ?: fallbackError
+            }
+        )
+    }
+
+    CtiCard(modifier = modifier.fillMaxWidth().animateContentSize()) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    quote.status,
-                    color = when (quote.status) {
-                        "Accepted" -> Color(0xFF2E7D32)
-                        "Rejected" -> Color(0xFFC62828)
-                        "Negotiation" -> Color(0xFFF57C00)
-                        else -> MaterialTheme.colorScheme.primary
-                    }
+                    quote.supplierName.ifBlank { "Supplier" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Part: ${quote.partName}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.inkMute
                 )
             }
+            Spacer(Modifier.width(8.dp))
+            StatusChip(quote.status)
+        }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Text("Quantity: ${formatNumber(quote.quantity)}")
-            Text("Unit Price: ₹${formatMoney(quote.unitPrice)}")
-            Text(
-                "Total Amount: ₹${formatMoney(quote.totalAmount)}",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text("Delivery: ${quote.deliveryTime}")
-            Text("Validity: ${quote.validity}")
-            Text("Payment: ${quote.paymentTerms}")
+        Spacer(modifier = Modifier.height(16.dp))
+        QuoteJourney(quote.status)
+        Spacer(modifier = Modifier.height(16.dp))
 
-            if (quote.remarks.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("Remarks: ${quote.remarks}")
-            }
+        QuoteTotalBlock(total = quote.totalAmount, quantity = quote.quantity, unitPrice = quote.unitPrice)
 
-            if (actionError.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(actionError, color = MaterialTheme.colorScheme.error)
-            }
+        Spacer(modifier = Modifier.height(4.dp))
+        InfoRow("Quantity", "${formatQty(quote.quantity)} pcs", numeric = true)
+        InfoRow("Delivery", quote.deliveryTime)
+        InfoRow("Validity", quote.validity)
+        InfoRow("Payment", quote.paymentTerms, divider = quote.remarks.isNotBlank())
+        if (quote.remarks.isNotBlank()) {
+            InfoRow("Remarks", quote.remarks, divider = false)
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
+        if (actionError.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(actionError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
 
-            if (isUpdating) {
-                CircularProgressIndicator()
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (quote.status == "Pending" || quote.status == "Negotiation") {
-                        Button(
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                isUpdating = true
-                                actionError = ""
-                                FirebaseRepository.updateQuoteStatus(
-                                    quoteId = quote.id,
-                                    status = "Accepted",
-                                    onSuccess = {
-                                        isUpdating = false
-                                        onStatusChanged()
-                                    },
-                                    onFailure = {
-                                        isUpdating = false
-                                        actionError = it.message ?: "Unable to accept quote."
-                                    }
-                                )
-                            }
-                        ) {
-                            Text("Accept")
-                        }
-
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                isUpdating = true
-                                actionError = ""
-                                FirebaseRepository.updateQuoteStatus(
-                                    quoteId = quote.id,
-                                    status = "Rejected",
-                                    onSuccess = {
-                                        isUpdating = false
-                                        onStatusChanged()
-                                    },
-                                    onFailure = {
-                                        isUpdating = false
-                                        actionError = it.message ?: "Unable to reject quote."
-                                    }
-                                )
-                            }
-                        ) {
-                            Text("Reject")
-                        }
-                    }
-                }
+        if (quote.status == "Pending" || quote.status == "Negotiation") {
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CtiButton(
+                    text = "Accept",
+                    icon = Icons.Filled.Check,
+                    loading = isUpdating,
+                    height = 50.dp,
+                    modifier = Modifier.weight(1f),
+                    onClick = { update("Accepted", "Unable to accept quote.") }
+                )
 
                 if (quote.status == "Pending") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(
-                        onClick = {
-                            isUpdating = true
-                            actionError = ""
-                            FirebaseRepository.updateQuoteStatus(
-                                quoteId = quote.id,
-                                status = "Negotiation",
-                                onSuccess = {
-                                    isUpdating = false
-                                    onStatusChanged()
-                                },
-                                onFailure = {
-                                    isUpdating = false
-                                    actionError = it.message ?: "Unable to start negotiation."
-                                }
-                            )
-                        }
-                    ) {
-                        Text("Negotiate")
-                    }
+                    CtiButton(
+                        text = "Negotiate",
+                        icon = Icons.Filled.SwapHoriz,
+                        style = CtiButtonStyle.Secondary,
+                        enabled = !isUpdating,
+                        height = 50.dp,
+                        modifier = Modifier.weight(1f),
+                        onClick = { update("Negotiation", "Unable to start negotiation.") }
+                    )
                 }
+
+                CtiIconButton(
+                    Icons.Filled.Close, "Reject quote",
+                    tint = c.status.rejected.content,
+                    container = c.status.rejected.container,
+                    size = 50.dp,
+                    enabled = !isUpdating,
+                    onClick = { update("Rejected", "Unable to reject quote.") }
+                )
             }
         }
     }
 }
-
-private fun formatMoney(value: Double): String =
-    String.format(Locale.getDefault(), "%,.2f", value)
-
-private fun formatNumber(value: Double): String =
-    if (value % 1.0 == 0.0) value.toLong().toString()
-    else String.format(Locale.getDefault(), "%.2f", value)

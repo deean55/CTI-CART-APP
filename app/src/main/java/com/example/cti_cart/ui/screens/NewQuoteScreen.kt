@@ -10,16 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,11 +25,36 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.data.model.RFQ
-import java.util.Locale
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Schedule
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiTextField
+import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.InfoRow
+import com.example.cti_cart.ui.designsystem.SkeletonList
+import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewQuoteScreen(
+    navController: NavController,
+    rfqId: String
+) {
+    RoleTheme(supplier = true) { NewQuoteContent(navController, rfqId) }
+}
+
+@Composable
+private fun NewQuoteContent(
     navController: NavController,
     rfqId: String
 ) {
@@ -100,187 +117,205 @@ fun NewQuoteScreen(
     val totalAmount = (quantity.toDoubleOrNull() ?: 0.0) *
             (unitPrice.toDoubleOrNull() ?: 0.0)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("New Quote") }
-            )
-        }
-    ) { paddingValues ->
+    val c = CtiTheme.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.background)
+            .imePadding()
+            .navigationBarsPadding()
+    ) {
+        CtiTopBar(
+            title = "New quote",
+            subtitle = rfq?.partName,
+            onBack = { navController.popBackStack() }
+        )
 
         if (isLoading) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-            return@Scaffold
+            SkeletonList(count = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            return@Column
         }
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (errorMessage.isNotEmpty()) {
                 Text(
                     text = errorMessage,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
 
             rfq?.let { currentRfq ->
-                Text(
-                    text = "Quote for RFQ",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Text("Part: ${currentRfq.partName}")
-                Text("Machine: ${currentRfq.machine}")
-                Text("Buyer RFQ Quantity: ${currentRfq.quantity}")
-                Text("Required By: ${formatDate(currentRfq.requiredBy)}")
-
-                HorizontalDivider()
-
-                if (supplierName.isNotEmpty()) {
-                    Text("Supplier: $supplierName")
-                }
-
-                OutlinedTextField(
-                    value = quantity,
-                    onValueChange = { quantity = it },
-                    label = { Text("Quantity") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-
-                OutlinedTextField(
-                    value = unitPrice,
-                    onValueChange = { unitPrice = it },
-                    label = { Text("Unit Price (₹)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-
-                Text(
-                    text = String.format(
-                        Locale.getDefault(),
-                        "Total Amount: ₹ %.2f",
-                        totalAmount
-                    ),
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                OutlinedTextField(
-                    value = deliveryTime,
-                    onValueChange = { deliveryTime = it },
-                    label = { Text("Delivery Time") },
-                    placeholder = { Text("e.g. 15 days") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = validity,
-                    onValueChange = { validity = it },
-                    label = { Text("Quote Validity") },
-                    placeholder = { Text("e.g. 30 days") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = paymentTerms,
-                    onValueChange = { paymentTerms = it },
-                    label = { Text("Payment Terms") },
-                    placeholder = { Text("e.g. 50% advance, balance before dispatch") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = remarks,
-                    onValueChange = { remarks = it },
-                    label = { Text("Remarks / Notes") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        modifier = Modifier.weight(1f),
-                        enabled = !isSaving,
-                        onClick = { navController.popBackStack() }
-                    ) {
-                        Text("Cancel")
-                    }
-
-                    Button(
-                        modifier = Modifier.weight(1f),
-                        enabled = !isSaving &&
-                                quantity.toDoubleOrNull() != null &&
-                                (quantity.toDoubleOrNull() ?: 0.0) > 0 &&
-                                unitPrice.toDoubleOrNull() != null &&
-                                (unitPrice.toDoubleOrNull() ?: 0.0) >= 0,
-                        onClick = {
-                            val supplierId =
-                                FirebaseRepository.auth.currentUser?.uid ?: return@Button
-
-                            isSaving = true
-                            errorMessage = ""
-
-                            val quoteData = hashMapOf<String, Any>(
-                                "rfqId" to currentRfq.id,
-                                "buyerId" to currentRfq.userId,
-                                "supplierId" to supplierId,
-                                "supplierName" to supplierName,
-                                "partName" to currentRfq.partName,
-                                "quantity" to (quantity.toDoubleOrNull() ?: 0.0),
-                                "unitPrice" to (unitPrice.toDoubleOrNull() ?: 0.0),
-                                "totalAmount" to totalAmount,
-                                "deliveryTime" to deliveryTime.trim(),
-                                "validity" to validity.trim(),
-                                "paymentTerms" to paymentTerms.trim(),
-                                "remarks" to remarks.trim(),
-                                "status" to "Pending",
-                                "createdAt" to System.currentTimeMillis()
-                            )
-
-                            FirebaseRepository.saveQuote(
-                                quoteData = quoteData,
-                                onSuccess = {
-                                    isSaving = false
-                                    navController.popBackStack()
-                                },
-                                onFailure = {
-                                    isSaving = false
-                                    errorMessage =
-                                        it.message ?: "Unable to send quote."
-                                }
-                            )
-                        }
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator()
-                        } else {
-                            Text("Send Quote")
+                // RFQ summary
+                CtiCard(Modifier.fillMaxWidth().enterAnimation(0)) {
+                    Text("Quote for RFQ", style = MaterialTheme.typography.labelMedium, color = c.inkMute)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row {
+                        RfqThumb(hasDrawing = currentRfq.fileUrl.isNotEmpty(), onClick = null)
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(currentRfq.partName.ifBlank { "Untitled part" }, style = MaterialTheme.typography.titleMedium, color = c.ink)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            RfqMetaChips(currentRfq)
                         }
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    RfqDueRow(requiredBy = currentRfq.requiredBy)
+                    if (supplierName.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        InfoRow("Supplier", supplierName, divider = false)
+                    }
                 }
+
+                // Price
+                CtiCard(Modifier.fillMaxWidth().enterAnimation(1), contentPadding = 18.dp) {
+                    Text("Your price", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CtiTextField(
+                            value = quantity,
+                            onValueChange = { quantity = it },
+                            label = "Quantity",
+                            suffix = "pcs",
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+
+                        CtiTextField(
+                            value = unitPrice,
+                            onValueChange = { unitPrice = it },
+                            label = "Unit price",
+                            suffix = "₹/pc",
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    QuoteTotalBlock(
+                        total = totalAmount,
+                        quantity = quantity.toDoubleOrNull() ?: 0.0,
+                        unitPrice = unitPrice.toDoubleOrNull() ?: 0.0
+                    )
+                }
+
+                // Terms
+                CtiCard(Modifier.fillMaxWidth().enterAnimation(2), contentPadding = 18.dp) {
+                    Text("Terms", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    CtiTextField(
+                        value = deliveryTime,
+                        onValueChange = { deliveryTime = it },
+                        label = "Delivery time",
+                        placeholder = "e.g. 15 days",
+                        leadingIcon = Icons.Filled.LocalShipping,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CtiTextField(
+                        value = validity,
+                        onValueChange = { validity = it },
+                        label = "Quote validity",
+                        placeholder = "e.g. 30 days",
+                        leadingIcon = Icons.Filled.Schedule,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CtiTextField(
+                        value = paymentTerms,
+                        onValueChange = { paymentTerms = it },
+                        label = "Payment terms",
+                        placeholder = "e.g. 50% advance, balance before dispatch",
+                        leadingIcon = Icons.Filled.Payments,
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CtiTextField(
+                        value = remarks,
+                        onValueChange = { remarks = it },
+                        label = "Remarks / notes",
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3
+                    )
+                }
+            }
+        }
+
+        rfq?.let { currentRfq ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CtiButton(
+                    text = "Cancel",
+                    style = CtiButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
+                    enabled = !isSaving,
+                    onClick = { navController.popBackStack() }
+                )
+
+                CtiButton(
+                    text = "Send quote",
+                    icon = Icons.AutoMirrored.Filled.Send,
+                    loading = isSaving,
+                    modifier = Modifier.weight(1.4f),
+                    enabled = !isSaving &&
+                            quantity.toDoubleOrNull() != null &&
+                            (quantity.toDoubleOrNull() ?: 0.0) > 0 &&
+                            unitPrice.toDoubleOrNull() != null &&
+                            (unitPrice.toDoubleOrNull() ?: 0.0) >= 0,
+                    onClick = {
+                        val supplierId =
+                            FirebaseRepository.auth.currentUser?.uid ?: return@CtiButton
+
+                        isSaving = true
+                        errorMessage = ""
+
+                        val quoteData = hashMapOf<String, Any>(
+                            "rfqId" to currentRfq.id,
+                            "buyerId" to currentRfq.userId,
+                            "supplierId" to supplierId,
+                            "supplierName" to supplierName,
+                            "partName" to currentRfq.partName,
+                            "quantity" to (quantity.toDoubleOrNull() ?: 0.0),
+                            "unitPrice" to (unitPrice.toDoubleOrNull() ?: 0.0),
+                            "totalAmount" to totalAmount,
+                            "deliveryTime" to deliveryTime.trim(),
+                            "validity" to validity.trim(),
+                            "paymentTerms" to paymentTerms.trim(),
+                            "remarks" to remarks.trim(),
+                            "status" to "Pending",
+                            "createdAt" to System.currentTimeMillis()
+                        )
+
+                        FirebaseRepository.saveQuote(
+                            quoteData = quoteData,
+                            onSuccess = {
+                                isSaving = false
+                                navController.popBackStack()
+                            },
+                            onFailure = {
+                                isSaving = false
+                                errorMessage =
+                                    it.message ?: "Unable to send quote."
+                            }
+                        )
+                    }
+                )
             }
         }
     }

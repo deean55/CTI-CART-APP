@@ -1,27 +1,45 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.data.model.Quote
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiFilterChip
+import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.EmptyState
+import com.example.cti_cart.ui.designsystem.InfoRow
+import com.example.cti_cart.ui.designsystem.QuoteJourney
+import com.example.cti_cart.ui.designsystem.SkeletonList
+import com.example.cti_cart.ui.designsystem.StatusChip
+import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
 import com.google.firebase.firestore.ListenerRegistration
 
 @Composable
 fun MyQuotesScreen(navController: NavController) {
+    RoleTheme(supplier = true) { MyQuotesContent(navController) }
+}
+
+@Composable
+private fun MyQuotesContent(navController: NavController) {
     var quotes by remember { mutableStateOf<List<Quote>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf("All") }
+    val c = CtiTheme.colors
 
     DisposableEffect(Unit) {
         var listener: ListenerRegistration? = null
@@ -42,44 +60,61 @@ fun MyQuotesScreen(navController: NavController) {
         }
     }
 
+    val shown = if (filter == "All") quotes else quotes.filter { it.status.equals(filter, ignoreCase = true) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp)
+            .background(c.background)
     ) {
-        Row {
-            IconButton(onClick = { navController.popBackStack() }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back"
-                )
-            }
-            Text(
-                "My Quotes",
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
+        CtiTopBar(
+            title = "My Quotes",
+            subtitle = if (isLoading) null else "${quotes.size} sent",
+            onBack = { navController.popBackStack() }
+        )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (quotes.isNotEmpty()) {
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("All", "Pending", "Negotiation", "Accepted").forEach { f ->
+                    CtiFilterChip(f, filter == f, { filter = f })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
 
         errorMessage?.let {
             Text(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp)
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
             )
         }
 
         when {
-            isLoading -> CircularProgressIndicator()
-            quotes.isEmpty() -> Text("No submitted quotes yet")
+            isLoading -> SkeletonList(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            quotes.isEmpty() -> EmptyState(
+                title = "No submitted quotes yet",
+                message = "Open Buyer RFQs and send a price on a job near you.",
+                actionText = "Browse RFQs",
+                onAction = { navController.navigate("buyer_rfqs") }
+            )
+            shown.isEmpty() -> EmptyState(
+                title = "No $filter quotes",
+                message = "Quotes with this status will show up here."
+            )
             else -> LazyColumn(
-                contentPadding = PaddingValues(bottom = 80.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.navigationBarsPadding()
             ) {
-                items(quotes, key = { it.id }) { quote ->
-                    MyQuoteCard(quote)
+                itemsIndexed(shown, key = { _, it -> it.id }) { index, quote ->
+                    MyQuoteCard(quote, Modifier.enterAnimation(index))
                 }
             }
         }
@@ -87,53 +122,30 @@ fun MyQuotesScreen(navController: NavController) {
 }
 
 @Composable
-private fun MyQuoteCard(quote: Quote) {
-    val statusColor = when (quote.status.lowercase()) {
-        "accepted" -> Color(0xFF2E7D32)
-        "rejected" -> Color(0xFFC62828)
-        "negotiation", "negotiating" -> Color(0xFFEF6C00)
-        else -> Color(0xFF6A4FB3)
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFFF3F0F7)
-        ),
-        elevation = CardDefaults.cardElevation(6.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = quote.partName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = quote.status,
-                    color = statusColor,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("Quantity: ${formatNumber(quote.quantity)}")
-            Text("Unit Price: ₹${formatMoney(quote.unitPrice)}")
-            Text("Total Amount: ₹${formatMoney(quote.totalAmount)}")
-            Text("Delivery: ${quote.deliveryTime}")
-            Text("Validity: ${quote.validity}")
-            Text("Payment: ${quote.paymentTerms}")
+private fun MyQuoteCard(quote: Quote, modifier: Modifier = Modifier) {
+    val c = CtiTheme.colors
+    CtiCard(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                text = quote.partName.ifBlank { "Untitled part" },
+                style = MaterialTheme.typography.titleMedium,
+                color = c.ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            StatusChip(quote.status)
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        QuoteJourney(quote.status)
+        Spacer(modifier = Modifier.height(16.dp))
+
+        QuoteTotalBlock(total = quote.totalAmount, quantity = quote.quantity, unitPrice = quote.unitPrice)
+        Spacer(modifier = Modifier.height(4.dp))
+        InfoRow("Delivery", quote.deliveryTime)
+        InfoRow("Validity", quote.validity)
+        InfoRow("Payment", quote.paymentTerms, divider = false)
     }
 }
-
-private fun formatMoney(value: Double): String =
-    String.format("%,.2f", value)
-
-private fun formatNumber(value: Double): String =
-    if (value % 1.0 == 0.0) value.toLong().toString()
-    else String.format("%.2f", value)
