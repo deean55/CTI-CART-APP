@@ -4,4 +4,6 @@
     <color name="white">#FFFFFFFF</color>
     <!-- Cobalt Studio window background (avoids a white flash before Compose draws) -->
     <color name="cti_window_background">#FFF4F6FA</color>
+    <!-- Launcher icon background (official logo sits on white) -->
+    <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>
