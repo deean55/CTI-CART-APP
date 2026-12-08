@@ -1,24 +1,33 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.example.cti_cart.R
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.cti_cart.data.FirebaseRepository
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.LineArt
+import com.example.cti_cart.ui.designsystem.LineArts
+import com.example.cti_cart.ui.designsystem.Wordmark
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.White
 
 
 data class OnboardingPage(
-    val image: Int,
+    val art: LineArt,
     val title: String,
     val subtitle: String
 )
@@ -39,17 +48,17 @@ fun SplashScreen(navController: NavController) {
 
     val pages = listOf(
         OnboardingPage(
-            R.drawable.onboard1,
+            LineArts.vmc,
             "CNC Job Marketplace",
             "Find machining capacity near you"
         ),
         OnboardingPage(
-            R.drawable.onboard2,
+            LineArts.drawing,
             "Post Jobs Easily",
             "Connect with verified CNC vendors"
         ),
         OnboardingPage(
-            R.drawable.onboard3,
+            LineArts.growth,
             "Grow Your Business",
             "Increase machine utilization"
         )
@@ -57,44 +66,116 @@ fun SplashScreen(navController: NavController) {
 
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
+    val c = CtiTheme.colors
 
-    HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize()
-    ) { page ->
+    val goToWelcome = {
+        navController.navigate("welcome") {
+            popUpTo("splash") { inclusive = true }
+        }
+    }
 
-        Column(
+    Box(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.background)
+            .navigationBarsPadding()
+    ) {
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .weight(1f)
+        ) { page ->
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                CobaltHero(
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.62f)
+                ) {
+                    HeroArt(
+                        pages[page].art,
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(top = 48.dp)
+                            .fillMaxWidth(0.82f)
+                            .aspectRatio(300f / 220f),
+                        animate = pagerState.currentPage == page
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                Text(
+                    pages[page].title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.ink,
+                    modifier = Modifier.padding(horizontal = 28.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    pages[page].subtitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.inkDim,
+                    modifier = Modifier.padding(horizontal = 28.dp)
+                )
+            }
+        }
+
+        // Page dots + button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
-            Image(
-                painter = painterResource(pages[page].image),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pages.indices.forEach { i ->
+                    val selected = pagerState.currentPage == i
+                    val w by animateDpAsState(if (selected) 24.dp else 8.dp, label = "dot")
+                    Box(
+                        Modifier
+                            .height(8.dp)
+                            .width(w)
+                            .clip(CircleShape)
+                            .background(if (selected) c.accent else c.hairline)
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            val page = pagerState.currentPage
+            CtiButton(
+                text = if (page == pages.lastIndex) "Get started" else "Next",
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
                 onClick = {
                     if (page == pages.lastIndex) {
-                        navController.navigate("welcome") {
-                            popUpTo("splash") { inclusive = true }
-                        }
+                        goToWelcome()
                     } else {
                         scope.launch {
                             pagerState.animateScrollToPage(page + 1)
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (page == pages.lastIndex) "GET STARTED" else "NEXT")
+                }
+            )
+        }
+    }
+
+    // Wordmark + Skip over the hero
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Wordmark(White)
+        Spacer(Modifier.weight(1f))
+        if (pagerState.currentPage != pages.lastIndex) {
+            TextButton(onClick = goToWelcome) {
+                Text("Skip", color = White, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
+}
 }

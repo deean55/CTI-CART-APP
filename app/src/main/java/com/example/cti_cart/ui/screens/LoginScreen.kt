@@ -10,7 +10,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Sms
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.CtiPasswordField
+import com.example.cti_cart.ui.designsystem.CtiTextField
+import com.example.cti_cart.ui.theme.CtiTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -76,43 +87,42 @@ fun LoginScreen(navController: NavController) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(20.dp)
+    AuthScaffold(
+        title = "Welcome back",
+        subtitle = "Log in to see RFQs, quotes and chats.",
+        onBack = if (navController.previousBackStackEntry != null) {
+            { navController.popBackStack() }
+        } else null,
+        footer = {
+            TextButton(onClick = { navController.navigate("register") }) {
+                Text(
+                    "New here? Create an account",
+                    color = CtiTheme.colors.accentOnSurface,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
     ) {
 
-        Text(
-            "Login",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        OutlinedTextField(
+        CtiTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            label = "Email",
+            leadingIcon = Icons.Filled.Email,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
+        CtiPasswordField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Password") },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true
+            label = "Password",
+            leadingIcon = Icons.Filled.Lock,
+            modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Button(
+        CtiButton(
+            text = "Log in",
             onClick = {
 
                 if (email.isBlank() || password.isBlank()) {
@@ -121,7 +131,7 @@ fun LoginScreen(navController: NavController) {
                         "Enter email and password",
                         Toast.LENGTH_SHORT
                     ).show()
-                    return@Button
+                    return@CtiButton
                 }
 
                 FirebaseAuth.getInstance()
@@ -142,38 +152,30 @@ fun LoginScreen(navController: NavController) {
                         }
                     }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
-            Text("LOGIN")
-        }
+            modifier = Modifier.fillMaxWidth()
+        )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        OrDivider("or continue with")
 
-        OutlinedButton(
+        CtiButton(
+            text = "Phone OTP",
+            icon = Icons.Filled.Sms,
+            style = CtiButtonStyle.Secondary,
             onClick = {
                 navController.navigate("otp")
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
-            Text("Login with OTP")
-        }
+            modifier = Modifier.fillMaxWidth()
+        )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedButton(
+        CtiButton(
+            text = "Google account",
+            icon = Icons.Filled.AccountCircle,
+            style = CtiButtonStyle.Secondary,
             onClick = {
                 launcher.launch(googleSignInClient.signInIntent)
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
-            Text("Login with Google")
-        }
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

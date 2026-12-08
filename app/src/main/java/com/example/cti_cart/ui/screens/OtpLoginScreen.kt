@@ -10,7 +10,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Phone
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.CtiTextField
+import com.example.cti_cart.ui.theme.CtiTheme
 import androidx.navigation.NavController
 import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
@@ -184,36 +190,25 @@ fun OtpLoginScreen(navController: NavController) {
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.Center
+    AuthScaffold(
+        title = "Log in with OTP",
+        subtitle = "We will text a 6-digit code to your Indian mobile number.",
+        onBack = if (navController.previousBackStackEntry != null) {
+            { navController.popBackStack() }
+        } else null
     ) {
-
-        Text(
-            text = "Login with OTP",
-            fontSize = 22.sp
-        )
-
-        Spacer(
-            modifier = Modifier.height(20.dp)
-        )
 
         /*
          * PHONE NUMBER
          */
-        OutlinedTextField(
+        CtiTextField(
             value = phone,
             onValueChange = {
                 phone = it
             },
-            label = {
-                Text("Phone Number")
-            },
-            placeholder = {
-                Text("9876543210")
-            },
+            label = "Phone number",
+            placeholder = "9876543210",
+            leadingIcon = Icons.Filled.Phone,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(
@@ -222,78 +217,47 @@ fun OtpLoginScreen(navController: NavController) {
             enabled = !isSendingOtp && !isOtpSent
         )
 
-        Spacer(
-            modifier = Modifier.height(12.dp)
-        )
-
         /*
          * SEND OTP
          */
-        Button(
+        CtiButton(
+            text = if (isOtpSent) "Code sent" else "Send OTP",
+            loading = isSendingOtp && !isOtpSent,
             onClick = {
                 sendOtp()
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
+            modifier = Modifier.fillMaxWidth(),
+            style = if (isOtpSent) CtiButtonStyle.Tonal else CtiButtonStyle.Primary,
             enabled = !isSendingOtp && !isOtpSent
-        ) {
-
-            Text(
-                if (isSendingOtp) {
-                    "Sending OTP..."
-                } else {
-                    "SEND OTP"
-                }
-            )
-        }
+        )
 
         /*
          * OTP SECTION
          */
-        if (isOtpSent) {
+        AnimatedVisibility(visible = isOtpSent) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
-            Spacer(
-                modifier = Modifier.height(20.dp)
-            )
-
-            Text(
-                text = "Enter the 6-digit OTP",
-                fontSize = 16.sp
-            )
-
-            Spacer(
-                modifier = Modifier.height(8.dp)
-            )
-
-            OutlinedTextField(
-                value = otp,
-                onValueChange = {
-                    if (it.length <= 6 && it.all { char -> char.isDigit() }) {
-                        otp = it
-                    }
-                },
-                label = {
-                    Text("Enter OTP")
-                },
-                placeholder = {
-                    Text("123456")
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number
+                Text(
+                    text = "Enter the 6-digit OTP",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = CtiTheme.colors.ink
                 )
-            )
 
-            Spacer(
-                modifier = Modifier.height(10.dp)
-            )
+                OtpBoxes(
+                    value = otp,
+                    onValueChange = {
+                        if (it.length <= 6 && it.all { char -> char.isDigit() }) {
+                            otp = it
+                        }
+                    }
+                )
 
-            /*
-             * VERIFY OTP
-             */
-            Button(
+                /*
+                 * VERIFY OTP
+                 */
+                CtiButton(
+                    text = "Verify OTP",
+                    loading = isVerifyingOtp,
                 onClick = {
 
                     if (otp.length != 6) {
@@ -304,7 +268,7 @@ fun OtpLoginScreen(navController: NavController) {
                             Toast.LENGTH_SHORT
                         ).show()
 
-                        return@Button
+                        return@CtiButton
                     }
 
                     val currentVerificationId = verificationId
@@ -317,7 +281,7 @@ fun OtpLoginScreen(navController: NavController) {
                             Toast.LENGTH_SHORT
                         ).show()
 
-                        return@Button
+                        return@CtiButton
                     }
 
                     isVerifyingOtp = true
@@ -339,29 +303,16 @@ fun OtpLoginScreen(navController: NavController) {
                         }
                     )
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                enabled = !isVerifyingOtp && !isNavigated
-            ) {
-
-                Text(
-                    if (isVerifyingOtp) {
-                        "VERIFYING..."
-                    } else {
-                        "VERIFY OTP"
-                    }
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isVerifyingOtp && !isNavigated
                 )
-            }
 
-            Spacer(
-                modifier = Modifier.height(10.dp)
-            )
-
-            /*
-             * RESEND OTP
-             */
-            OutlinedButton(
+                /*
+                 * RESEND OTP
+                 */
+                CtiButton(
+                    text = if (isSendingOtp) "Sending..." else "Resend OTP",
+                    style = CtiButtonStyle.Secondary,
                 onClick = {
 
                     otp = ""
@@ -370,16 +321,8 @@ fun OtpLoginScreen(navController: NavController) {
                         forceResendingToken = resendToken
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isSendingOtp
-            ) {
-
-                Text(
-                    if (isSendingOtp) {
-                        "Sending..."
-                    } else {
-                        "RESEND OTP"
-                    }
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSendingOtp
                 )
             }
         }

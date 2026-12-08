@@ -14,6 +14,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiPasswordField
+import com.example.cti_cart.ui.designsystem.CtiTextField
+import com.example.cti_cart.ui.theme.CtiTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -82,40 +94,46 @@ fun RegisterScreen(navController: NavController) {
                 longitude = selectedLng
             }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(20.dp)
+    AuthScaffold(
+        title = "Create account",
+        subtitle = "Set up your company profile. You will pick your role next.",
+        onBack = if (navController.previousBackStackEntry != null) {
+            { navController.popBackStack() }
+        } else null,
+        footer = {
+            TextButton(onClick = { navController.navigate("login") }) {
+                Text(
+                    "Already have an account? Log in",
+                    color = CtiTheme.colors.accentOnSurface,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
     ) {
 
-        Text("Register", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        CtiTextField(name, { name = it }, label = "Full name", leadingIcon = Icons.Default.Person, modifier = Modifier.fillMaxWidth())
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(phone, { phone = it }, label = { Text("Phone") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            password,
-            { password = it },
-            label = { Text("Password") },
+        CtiTextField(
+            phone, { phone = it }, label = "Phone", leadingIcon = Icons.Default.Phone,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.fillMaxWidth()
-
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        CtiTextField(
+            email, { email = it }, label = "Email", leadingIcon = Icons.Default.Email,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth()
+        )
 
-        OutlinedTextField(company, { company = it }, label = { Text("Company Name") }, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(10.dp))
+        CtiPasswordField(
+            password,
+            { password = it },
+            label = "Password",
+            leadingIcon = Icons.Default.Lock,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        CtiTextField(company, { company = it }, label = "Company name", leadingIcon = Icons.Default.Business, modifier = Modifier.fillMaxWidth())
 
         Box(
             modifier = Modifier
@@ -124,14 +142,17 @@ fun RegisterScreen(navController: NavController) {
                     navController.navigate("map_picker")
                 }
         ) {
-            OutlinedTextField(
+            CtiTextField(
                 value = location,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Select Location") },
+                label = "Location",
+                placeholder = "Pick on map or detect",
+                leadingIcon = Icons.Default.Place,
+                singleLine = false,
                 modifier = Modifier.fillMaxWidth(),
 
-                trailingIcon = {
+                trailing = {
                     Row {
 
                         IconButton(
@@ -185,21 +206,14 @@ fun RegisterScreen(navController: NavController) {
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
-        // Add Progress Indicator UI
-        if (registering) {
-            Spacer(modifier = Modifier.height(10.dp))
-            CircularProgressIndicator()
-            Spacer(modifier = Modifier.height(10.dp))
-        }
-
-        Button(
-
+        CtiButton(
+            text = "Create account",
+            loading = registering,
             onClick = {
 
                 if (name.isBlank() || phone.isBlank() || email.isBlank() || password.isBlank()) {
                     println("Please fill all fields")
-                    return@Button
+                    return@CtiButton
                 }
 
                 registering = true
@@ -250,9 +264,7 @@ fun RegisterScreen(navController: NavController) {
                     }
             },
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("REGISTER")
-        }
+        )
     }
 }
 @SuppressLint("MissingPermission")

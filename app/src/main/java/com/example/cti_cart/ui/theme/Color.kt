@@ -14,6 +14,8 @@ val Cobalt = Color(0xFF2447E0)
 val CobaltLight = Color(0xFF5B7DFF)
 val CobaltDeep = Color(0xFF1B34A8)
 val CobaltSoft = Color(0xFF8FA8FF)
+/** Pale cobalt for line-art accents drawn on the cobalt gradient. */
+val CobaltMist = Color(0xFFBFD0FF)
 val Emerald = Color(0xFF0E9F7E)
 val EmeraldLight = Color(0xFF34D3A7)
 val EmeraldDeep = Color(0xFF0B7A5E)
