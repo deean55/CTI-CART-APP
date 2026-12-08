@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /*
- * Cobalt Studio palette for CTC Techno Cart.
+ * Cobalt Studio palette for CNC Techno Cart.
  * All screen code should read colours from MaterialTheme.colorScheme or
  * CtiTheme.colors; no raw Color(0x...) literals outside ui/theme.
  */

@@ -17,7 +17,7 @@ import com.example.cti_cart.ui.designsystem.CtiButton
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.LineArts
 import com.example.cti_cart.ui.designsystem.SpecChip
-import com.example.cti_cart.ui.designsystem.Wordmark
+import com.example.cti_cart.ui.designsystem.LogoWordmarkChip
 import com.example.cti_cart.ui.designsystem.ctiSurface
 import com.example.cti_cart.ui.designsystem.enterAnimation
 import com.example.cti_cart.ui.theme.CtiTheme
@@ -44,7 +44,7 @@ fun WelcomeScreen(navController: NavController) {
                     .statusBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 12.dp)
             ) {
-                Wordmark(White)
+                LogoWordmarkChip()
                 Spacer(Modifier.weight(1f))
                 HeroArt(
                     LineArts.vmc,

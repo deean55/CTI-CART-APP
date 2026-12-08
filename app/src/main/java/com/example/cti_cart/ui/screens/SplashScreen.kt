@@ -21,7 +21,7 @@ import com.example.cti_cart.ui.designsystem.CtiButton
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.LineArt
 import com.example.cti_cart.ui.designsystem.LineArts
-import com.example.cti_cart.ui.designsystem.Wordmark
+import com.example.cti_cart.ui.designsystem.LogoWordmarkChip
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.White
 
@@ -169,7 +169,7 @@ fun SplashScreen(navController: NavController) {
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Wordmark(White)
+        LogoWordmarkChip()
         Spacer(Modifier.weight(1f))
         if (pagerState.currentPage != pages.lastIndex) {
             TextButton(onClick = goToWelcome) {
