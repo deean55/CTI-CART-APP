@@ -596,7 +596,8 @@ object FirebaseRepository {
     // -------------------- GET SUPPLIER MACHINES --------------------
 
     fun getMachinesBySupplier(
-        onResult: (List<Map<String, Any>>) -> Unit
+        onResult: (List<Map<String, Any>>) -> Unit,
+        onFailure: ((Exception) -> Unit)? = null
     ) {
         val userId = auth.currentUser?.uid
 
@@ -610,12 +611,17 @@ object FirebaseRepository {
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .get()
             .addOnSuccessListener { result ->
-                val list = result.documents.mapNotNull { it.data }
+                // Make sure every machine carries its document id (older docs may lack the "id" field)
+                val list = result.documents.mapNotNull { doc ->
+                    doc.data?.toMutableMap()?.apply {
+                        if ((this["id"] as? String).isNullOrEmpty()) this["id"] = doc.id
+                    }
+                }
                 onResult(list)
             }
             .addOnFailureListener {
                 it.printStackTrace()
-                onResult(emptyList())
+                if (onFailure != null) onFailure(it) else onResult(emptyList())
             }
     }
 

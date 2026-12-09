@@ -1,48 +1,295 @@
 package com.example.cti_cart.ui.components
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PrecisionManufacturing
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 import coil.compose.AsyncImage
 import com.example.cti_cart.model.Machine
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiIconButton
+import com.example.cti_cart.ui.designsystem.SpecChip
+import com.example.cti_cart.ui.theme.CtiShapes
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.NumberText
 
+/**
+ * Read-only view of one `machines` document. Only fields the app already writes
+ * (see FirebaseRepository.uploadMachineWithImage / AddMachineScreen.updateMachine) are read.
+ */
+data class MachineUi(
+    val id: String,
+    val name: String,
+    val machineType: String,
+    val imageUrl: String?,
+    val hourlyRate: String,
+    val utilization: String,
+    val status: String,
+    val specs: List<String>
+)
+
+private fun Map<String, Any>.str(key: String): String = when (val v = this[key]) {
+    null -> ""
+    is String -> v.trim()
+    is Double -> if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+    else -> v.toString().trim()
+}
+
+/** Number as text, or "" when missing / zero (forms store 0 for blank fields). */
+private fun Map<String, Any>.num(key: String): String {
+    val s = str(key)
+    val d = s.toDoubleOrNull() ?: return s
+    return if (d == 0.0) "" else if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
+}
+
+fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): MachineUi {
+    val type = machine.str("machineType")
+    val isTurning = type.contains("turn", ignoreCase = true)
+    val isHmc = type.equals("HMC", ignoreCase = true)
+
+    val specs = mutableListOf<String>()
+
+    if (isTurning) {
+        machine.num("maxTurningDiameter").takeIf { it.isNotEmpty() }?.let { specs += "Max Ø $it mm" }
+        machine.num("maxTurningLength").takeIf { it.isNotEmpty() }?.let { specs += "Length $it mm" }
+        machine.num("chuckSize").takeIf { it.isNotEmpty() }?.let { specs += "Chuck $it\"" }
+    }
+
+    val travels = listOf("xTravel" to "X", "yTravel" to "Y", "zTravel" to "Z")
+        .mapNotNull { (k, axis) -> machine.num(k).takeIf { it.isNotEmpty() }?.let { axis to it } }
+    if (travels.isNotEmpty()) {
+        specs += if (travels.size >= 2) {
+            "${travels.joinToString(" × ") { it.first }} ${travels.joinToString(" × ") { it.second }} mm"
+        } else {
+            "${travels[0].first} travel ${travels[0].second} mm"
+        }
+    }
+
+    machine.str("axisCount").takeIf { it.isNotEmpty() }?.let { specs += it }
+    machine.str("spindleTaper").takeIf { it.isNotEmpty() }?.let { specs += it }
+    machine.str("controlSystem").takeIf { it.isNotEmpty() }?.let { specs += it }
+
+    if (isTurning) {
+        machine.num("spindleBore").takeIf { it.isNotEmpty() }?.let { specs += "Bore $it mm" }
+        machine.num("spindleSpeed").takeIf { it.isNotEmpty() }?.let { specs += "$it RPM" }
+    }
+    if (isHmc) {
+        machine.num("palletSize").takeIf { it.isNotEmpty() }?.let { specs += "Pallet $it mm" }
+        machine.num("numberOfPallets").takeIf { it.isNotEmpty() }?.let { specs += "$it pallets" }
+        if (machine["bAxis"] == true) {
+            val deg = machine.str("bAxisDegree")
+            specs += if (deg.isNotEmpty() && deg != "0") "B axis $deg°" else "B axis"
+        }
+    }
+
+    val image = (machine["imageUrl"] as? String)?.takeIf { it.isNotBlank() }
+        ?: (machine["images"] as? List<*>)?.firstOrNull { it is String && it.isNotBlank() } as? String
+
+    return MachineUi(
+        id = machine.str("id").ifEmpty { documentId.orEmpty() },
+        name = machine.str("name"),
+        machineType = type,
+        imageUrl = image,
+        hourlyRate = machine.str("hourlyRate"),
+        utilization = machine.num("utilization"),
+        status = machine.str("status"),
+        specs = specs
+    )
+}
+
+/** Rounded machine photo with a tinted placeholder when there is no image. */
 @Composable
-fun MachineCard(machine: Machine) {
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(12.dp),
-        elevation = CardDefaults.cardElevation(6.dp)
+fun MachinePhoto(
+    imageUrl: String?,
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(18.dp)
+) {
+    val c = CtiTheme.colors
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(c.surfaceTint),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier
-                .padding(12.dp)
-        ) {
-
-            // MACHINE IMAGE
+        Icon(
+            Icons.Filled.PrecisionManufacturing,
+            contentDescription = null,
+            tint = c.accentOnSurface.copy(alpha = 0.55f),
+            modifier = Modifier.fillMaxSize(0.42f)
+        )
+        if (!imageUrl.isNullOrBlank()) {
             AsyncImage(
-                model = machine.imageUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(100.dp)
-                    .border(1.dp, Color.Gray)
+                model = imageUrl,
+                contentDescription = "Machine photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.width(12.dp))
+/** Availability badge: only shown when the machine document has a status. */
+@Composable
+fun MachineStatusBadge(status: String, modifier: Modifier = Modifier) {
+    if (status.isBlank()) return
+    val t = CtiTheme.colors.status
+    val key = status.trim().lowercase()
+    val tone = when (key) {
+        "available" -> t.accepted
+        "busy", "in use", "unavailable", "maintenance" -> t.pending
+        else -> t.neutral
+    }
+    Row(
+        modifier = modifier
+            .height(26.dp)
+            .clip(CtiShapes.pill)
+            .background(tone.container)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(tone.content))
+        Text(
+            status.trim().replaceFirstChar { it.uppercase() },
+            color = tone.content,
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
 
-            // DETAILS
-            Column {
-                Text("Machine Name: ${machine.name}")
-                Text("Hourly Rate: ₹${machine.hourlyRate}")
-                Text("Utilization: ${machine.utilization}%")
+/**
+ * Cobalt Studio machine card: photo, name + type, spec chips, rate / utilization,
+ * optional availability badge and optional Edit / Delete actions.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MachineListCard(
+    machine: MachineUi,
+    modifier: Modifier = Modifier,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
+) {
+    val c = CtiTheme.colors
+    CtiCard(modifier = modifier.fillMaxWidth(), contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            MachinePhoto(
+                imageUrl = machine.imageUrl,
+                modifier = Modifier.size(width = 108.dp, height = 124.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            machine.name.ifBlank { "Unnamed machine" },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = c.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (machine.machineType.isNotBlank()) {
+                            Text(
+                                machine.machineType,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = c.accentOnSurface
+                            )
+                        }
+                    }
+                    if (machine.status.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        MachineStatusBadge(machine.status)
+                    }
+                }
+                if (machine.specs.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        machine.specs.forEach { SpecChip(it, numeric = it.any(Char::isDigit)) }
+                    }
+                }
+            }
+        }
+
+        if (machine.hourlyRate.isNotBlank() || machine.utilization.isNotBlank() || onEdit != null || onDelete != null) {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = c.hairline)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (machine.hourlyRate.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("₹${machine.hourlyRate}", style = NumberText.value.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize), color = c.ink)
+                        Text(" / hr", style = MaterialTheme.typography.bodySmall, color = c.inkMute)
+                    }
+                }
+                if (machine.utilization.isNotBlank()) {
+                    if (machine.hourlyRate.isNotBlank()) {
+                        Text("  ·  ", style = MaterialTheme.typography.bodySmall, color = c.inkMute)
+                    }
+                    Text("Utilization ", style = MaterialTheme.typography.bodySmall, color = c.inkMute)
+                    Text("${machine.utilization}%", style = NumberText.small, color = c.inkDim)
+                }
+                Spacer(Modifier.weight(1f))
+                if (onEdit != null) {
+                    CtiIconButton(
+                        Icons.Filled.Edit, "Edit machine", onEdit,
+                        tint = c.accentOnSurface, container = c.surfaceTint, size = 38.dp
+                    )
+                }
+                if (onDelete != null) {
+                    Spacer(Modifier.width(8.dp))
+                    CtiIconButton(
+                        Icons.Filled.DeleteOutline, "Delete machine", onDelete,
+                        tint = MaterialTheme.colorScheme.error,
+                        container = c.status.rejected.container, size = 38.dp
+                    )
+                }
             }
         }
     }
+}
+
+/** Kept for compatibility with older callers that use the [Machine] model. */
+@Composable
+fun MachineCard(machine: Machine) {
+    MachineListCard(
+        MachineUi(
+            id = machine.id,
+            name = machine.name,
+            machineType = "",
+            imageUrl = machine.imageUrl.takeIf { it.isNotBlank() },
+            hourlyRate = machine.hourlyRate,
+            utilization = machine.utilization,
+            status = "",
+            specs = emptyList()
+        )
+    )
 }

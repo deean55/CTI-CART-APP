@@ -1,246 +1,230 @@
 package com.example.cti_cart.ui.screens
 
 import android.widget.Toast
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import coil.compose.rememberAsyncImagePainter
-import com.example.cti_cart.data.FirebaseRepository
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
+import com.example.cti_cart.data.FirebaseRepository
+import com.example.cti_cart.ui.components.MachineListCard
+import com.example.cti_cart.ui.components.MachineUi
+import com.example.cti_cart.ui.components.machineUiFrom
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiButtonStyle
+import com.example.cti_cart.ui.designsystem.EmptyState
+import com.example.cti_cart.ui.designsystem.IconBadge
+import com.example.cti_cart.ui.designsystem.LineArts
+import com.example.cti_cart.ui.designsystem.SectionHeader
+import com.example.cti_cart.ui.designsystem.SkeletonList
+import com.example.cti_cart.ui.theme.CtiTheme
 
-// -------------------- MACHINE LIST SECTION --------------------
+// -------------------- SHARED LOADING / DELETE STATE --------------------
 
-@Composable
-fun MachineListSection(navController: NavController) {
+/** Loads the signed-in supplier's machines and reloads whenever the screen resumes. */
+class SupplierMachinesState {
+    var machines by mutableStateOf<List<MachineUi>>(emptyList())
+    var raw by mutableStateOf<List<Map<String, Any>>>(emptyList())
+    var isLoading by mutableStateOf(true)
+    var error by mutableStateOf<String?>(null)
+    internal var reloadKey by mutableIntStateOf(0)
 
-    var machines by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-
-    val context = LocalContext.current
-
-    fun loadMachines() {
-        isLoading = true
-        FirebaseRepository.getMachinesBySupplier {
-            machines = it
-            isLoading = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        loadMachines()
-    }
-
-    when {
-        isLoading -> {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
-        }
-
-        machines.isEmpty() -> {
-            Text("No machines added yet")
-        }
-
-        else -> {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-
-                machines.forEach { machine ->
-
-                    MachineRow(
-                        machine = machine,
-                        navController = navController,
-                        onDelete = {
-
-                            val id = machine["id"] as? String ?: return@MachineRow
-
-                            val imageUrl = when {
-                                machine["imageUrl"] != null -> machine["imageUrl"] as String
-                                machine["images"] is List<*> -> (machine["images"] as List<*>).firstOrNull() as? String
-                                else -> null
-                            }
-
-                            FirebaseRepository.deleteMachine(
-                                documentId = id,
-                                imageUrl = imageUrl,
-                                onSuccess = {
-                                    Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
-                                    loadMachines()
-                                },
-                                onFailure = {
-                                    Toast.makeText(context, "Error: ${it.message}", Toast.LENGTH_SHORT).show()
-                                }
-                            )
-                        }
-                    )
-                }
-            }
-        }
+    fun reload() {
+        reloadKey++
     }
 }
 
-// -------------------- MACHINE ROW --------------------
+@Composable
+fun rememberSupplierMachines(): SupplierMachinesState {
+    val state = remember { SupplierMachinesState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) state.reload()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.reloadKey) {
+        if (state.machines.isEmpty()) state.isLoading = true
+        FirebaseRepository.getMachinesBySupplier(
+            onResult = { list ->
+                state.raw = list
+                state.machines = list.map { machineUiFrom(it) }
+                state.error = null
+                state.isLoading = false
+            },
+            onFailure = { e ->
+                state.error = e.message ?: "Couldn't load your machines."
+                state.isLoading = false
+            }
+        )
+    }
+    return state
+}
+
+private fun imageUrlOf(machine: Map<String, Any>): String? =
+    (machine["imageUrl"] as? String)?.takeIf { it.isNotBlank() }
+        ?: (machine["images"] as? List<*>)?.firstOrNull { it is String && it.isNotBlank() } as? String
+
+// -------------------- MACHINE LIST SECTION (bottom of Add Machine) --------------------
 
 @Composable
-fun MachineRow(
-    machine: Map<String, Any>,
-    navController: NavController,
-    onDelete: () -> Unit
-) {
+fun MachineListSection(navController: NavController) {
+    val state = rememberSupplierMachines()
+    val context = LocalContext.current
+    var pendingDelete by remember { mutableStateOf<MachineUi?>(null) }
 
-    val name = machine["name"] as? String ?: ""
-    val rate = machine["hourlyRate"] as? String ?: ""
-    val utilization = machine["utilization"] as? String ?: ""
-
-    val imageUrl = when {
-        machine["imageUrl"] != null -> machine["imageUrl"] as String
-        machine["images"] is List<*> -> (machine["images"] as List<*>).firstOrNull() as? String
-        else -> null
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeader(
+            title = if (state.isLoading) "Added machines"
+            else "Added machines (${state.machines.size})",
+            actionText = if (state.machines.isNotEmpty()) "View all" else null,
+            onAction = if (state.machines.isNotEmpty()) ({ navController.navigate("view_machines") }) else null
+        )
+        MachineListBody(
+            state = state,
+            embedded = true,
+            onEdit = { m -> if (m.id.isNotEmpty()) navController.navigate("add_machine/${m.id}") },
+            onDelete = { m -> pendingDelete = m },
+            onAdd = null
+        )
     }
 
-    var showDialog by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-
-        // -------- IMAGE --------
-        Box(
-            modifier = Modifier
-                .size(90.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            if (imageUrl != null) {
-                Image(
-                    painter = rememberAsyncImagePainter(imageUrl),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Text("No Image", modifier = Modifier.align(Alignment.Center))
-            }
-        }
-
-        // -------- DETAILS --------
-        // Read additional machine details
-        val machineType = machine["machineType"] as? String ?: ""
-
-        val xTravel = when (val value = machine["xTravel"]) {
-            is Long -> value.toString()
-            is Int -> value.toString()
-            else -> value?.toString() ?: ""
-        }
-
-        val yTravel = when (val value = machine["yTravel"]) {
-            is Long -> value.toString()
-            is Int -> value.toString()
-            else -> value?.toString() ?: ""
-        }
-
-        val zTravel = when (val value = machine["zTravel"]) {
-            is Long -> value.toString()
-            is Int -> value.toString()
-            else -> value?.toString() ?: ""
-        }
-
-        val spindleTaper = machine["spindleTaper"] as? String ?: ""
-        val controlSystem = machine["controlSystem"] as? String ?: ""
-        val axisCount = machine["axisCount"] as? String ?: ""
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .border(1.dp, MaterialTheme.colorScheme.outline)
-                .padding(8.dp)
-        ) {
-
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleSmall
-            )
-
-            Text(
-                text = machineType,
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            Text(
-                text = "Travel: ${xTravel} × ${yTravel} × ${zTravel} mm",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            Text(
-                text = "$spindleTaper | $controlSystem | $axisCount",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            Text(
-                text = "₹$rate / hr",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            Text(
-                text = "Utilization: $utilization%",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        // -------- EDIT BUTTON --------
-        IconButton(onClick = {
-            val id = machine["id"] as? String ?: return@IconButton
-            navController.navigate("add_machine/$id") // 🔥 EDIT FLOW
-        }) {
-            Icon(Icons.Default.Edit, contentDescription = "Edit")
-        }
-
-        // -------- DELETE BUTTON --------
-        IconButton(onClick = {
-            showDialog = true
-        }) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = "Delete",
-                tint = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-
-    // -------- CONFIRM DELETE DIALOG --------
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("Delete Machine") },
-            text = { Text("Are you sure you want to delete this machine?") },
-
-            confirmButton = {
-                TextButton(onClick = {
-                    showDialog = false
-                    onDelete()
-                }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-
-            dismissButton = {
-                TextButton(onClick = {
-                    showDialog = false
-                }) {
-                    Text("Cancel")
-                }
+    pendingDelete?.let { m ->
+        DeleteMachineDialog(
+            machine = m,
+            onDismiss = { pendingDelete = null },
+            onConfirm = {
+                pendingDelete = null
+                deleteMachine(state, m, context)
             }
         )
     }
 }
+
+internal fun deleteMachine(state: SupplierMachinesState, m: MachineUi, context: android.content.Context) {
+    if (m.id.isEmpty()) {
+        Toast.makeText(context, "This machine can't be deleted (missing id)", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val raw = state.raw.firstOrNull { (it["id"] as? String) == m.id }
+    FirebaseRepository.deleteMachine(
+        documentId = m.id,
+        imageUrl = raw?.let { imageUrlOf(it) } ?: m.imageUrl,
+        onSuccess = {
+            Toast.makeText(context, "Machine deleted", Toast.LENGTH_SHORT).show()
+            state.reload()
+        },
+        onFailure = {
+            Toast.makeText(context, "Error: ${it.message}", Toast.LENGTH_SHORT).show()
+        }
+    )
+}
+
+// -------------------- LIST BODY: loading / error / empty / cards --------------------
+
+@Composable
+fun MachineListBody(
+    state: SupplierMachinesState,
+    embedded: Boolean,
+    onEdit: (MachineUi) -> Unit,
+    onDelete: (MachineUi) -> Unit,
+    onAdd: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    when {
+        state.isLoading -> SkeletonList(count = if (embedded) 2 else 3, modifier = modifier)
+
+        state.error != null && state.machines.isEmpty() -> Column(
+            modifier = modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                state.error ?: "",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(8.dp))
+            CtiButton("Try again", { state.reload() }, style = CtiButtonStyle.Secondary, height = 44.dp)
+        }
+
+        state.machines.isEmpty() -> EmptyState(
+            title = "No machines added yet",
+            message = "Add your first machine so buyers know what your workshop can make.",
+            art = LineArts.vmc,
+            actionText = if (onAdd != null) "Add machine" else null,
+            onAction = onAdd,
+            modifier = modifier
+        )
+
+        else -> Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            state.machines.forEach { m ->
+                MachineListCard(
+                    machine = m,
+                    onEdit = { onEdit(m) },
+                    onDelete = { onDelete(m) }
+                )
+            }
+        }
+    }
+}
+
+// -------------------- DELETE CONFIRMATION --------------------
+
+@Composable
+fun DeleteMachineDialog(
+    machine: MachineUi,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val c = CtiTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = c.surface,
+        icon = { IconBadge(Icons.Filled.DeleteOutline, MaterialTheme.colorScheme.error, size = 48.dp) },
+        title = { Text("Delete machine?", color = c.ink) },
+        text = {
+            Text(
+                "\"${machine.name.ifBlank { "This machine" }}\" will be removed from your workshop. This can't be undone.",
+                color = c.inkDim
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Delete", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = c.inkDim) }
+        }
+    )
+}
+

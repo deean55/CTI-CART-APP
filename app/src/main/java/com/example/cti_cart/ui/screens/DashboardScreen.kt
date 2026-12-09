@@ -349,7 +349,7 @@ private fun SupplierDashboardContent(navController: NavController) {
                 DashboardTile(
                     "Machines", "Add or view machines", Icons.Filled.PrecisionManufacturing,
                     Modifier.weight(1f).enterAnimation(4), highlighted = true
-                ) { navController.navigate("add_machine") }
+                ) { navController.navigate("view_machines") }
                 DashboardTile(
                     "Company details", "Add or view details", Icons.Filled.Business,
                     Modifier.weight(1f).enterAnimation(5)
