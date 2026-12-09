@@ -157,6 +157,8 @@ private fun AddDetailsContent(navController: NavController) {
                 latitude = lat
                 longitude = lng
             }
+            // Prefill Address with the geocoded address if the user hasn't typed one
+            if (address.isBlank()) address = picked
             // Consume so reopening the screen later doesn't re-apply an old pick
             handle["selected_location"] = ""
         }
@@ -310,7 +312,7 @@ private fun AddDetailsContent(navController: NavController) {
                         readOnly = true,
                         singleLine = false,
                         trailing = {
-                            IconButton(onClick = { navController.navigate("map_picker") }, enabled = !isSaving) {
+                            IconButton(onClick = { navController.navigateToMapPicker(latitude, longitude, hasSavedLocation = location.isNotBlank()) }, enabled = !isSaving) {
                                 Icon(Icons.Filled.Map, contentDescription = "Pick Location")
                             }
                         }
@@ -320,7 +322,7 @@ private fun AddDetailsContent(navController: NavController) {
                         Modifier
                             .matchParentSize()
                             .padding(end = 52.dp)
-                            .clickable(enabled = !isSaving) { navController.navigate("map_picker") }
+                            .clickable(enabled = !isSaving) { navController.navigateToMapPicker(latitude, longitude, hasSavedLocation = location.isNotBlank()) }
                     )
                 }
                 Spacer(Modifier.height(12.dp))

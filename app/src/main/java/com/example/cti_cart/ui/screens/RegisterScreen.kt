@@ -139,7 +139,7 @@ fun RegisterScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
-                    navController.navigate("map_picker")
+                    navController.navigateToMapPicker(latitude, longitude, hasSavedLocation = location.isNotBlank())
                 }
         ) {
             CtiTextField(
@@ -157,7 +157,7 @@ fun RegisterScreen(navController: NavController) {
 
                         IconButton(
                             onClick = {
-                                navController.navigate("map_picker")
+                                navController.navigateToMapPicker(latitude, longitude, hasSavedLocation = location.isNotBlank())
                             }
                         ) {
                             Icon(
