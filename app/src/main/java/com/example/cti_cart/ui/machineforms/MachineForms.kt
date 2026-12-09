@@ -1,21 +1,93 @@
 package com.example.cti_cart.ui.machineforms
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.cti_cart.ui.designsystem.CtiTextField
+import com.example.cti_cart.ui.theme.CtiTheme
 
+private val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
 
+@Composable
+private fun RowScope.NumField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    suffix: String? = null
+) {
+    CtiTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        suffix = suffix,
+        keyboardOptions = numeric,
+        modifier = Modifier.weight(1f)
+    )
+}
+
+@Composable
+private fun ThreeUp(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+}
+
+/** Small caption above a group of fields inside the Specs card. */
+@Composable
+fun SpecGroupLabel(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = CtiTheme.colors.inkMute,
+        modifier = Modifier.padding(bottom = 8.dp)
+    )
+}
+
+/** X / Y / Z travel side by side (Y omitted for turning centres). */
+@Composable
+private fun TravelRow(
+    xTravel: String, onXTravelChange: (String) -> Unit,
+    yTravel: String?, onYTravelChange: ((String) -> Unit)?,
+    zTravel: String, onZTravelChange: (String) -> Unit
+) {
+    SpecGroupLabel("Travel")
+    ThreeUp {
+        NumField("X", xTravel, onXTravelChange, "mm")
+        if (yTravel != null && onYTravelChange != null) NumField("Y", yTravel, onYTravelChange, "mm")
+        NumField("Z", zTravel, onZTravelChange, "mm")
+    }
+}
+
+@Composable
+private fun ControlFields(
+    spindleTaper: String, onSpindleTaperChange: (String) -> Unit,
+    controlSystem: String, onControlSystemChange: (String) -> Unit,
+    axisCount: String, onAxisCountChange: (String) -> Unit
+) {
+    Spacer(Modifier.height(16.dp))
+    SpecGroupLabel("Spindle & control")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        CtiTextField(spindleTaper, onSpindleTaperChange, "Spindle Taper", Modifier.weight(1f))
+        CtiTextField(axisCount, onAxisCountChange, "Axis Count", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(10.dp))
+    CtiTextField(controlSystem, onControlSystemChange, "Control System", Modifier.fillMaxWidth())
+}
 
 @Composable
 fun VMCForm(
@@ -37,68 +109,16 @@ fun VMCForm(
     axisCount: String,
     onAxisCountChange: (String) -> Unit
 ) {
-
-    OutlinedTextField(
-        value = xTravel,
-        onValueChange = onXTravelChange,
-        label = { Text("X Travel (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = yTravel,
-        onValueChange = onYTravelChange,
-        label = { Text("Y Travel (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = zTravel,
-        onValueChange = onZTravelChange,
-        label = { Text("Z Travel (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    OutlinedTextField(
-        value = spindleTaper,
-        onValueChange = onSpindleTaperChange,
-        label = { Text("Spindle Taper") },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = controlSystem,
-        onValueChange = onControlSystemChange,
-        label = { Text("Control System") },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = axisCount,
-        onValueChange = onAxisCountChange,
-        label = { Text("Axis Count") },
-        modifier = Modifier.fillMaxWidth()
-    )
+    Column(Modifier.fillMaxWidth()) {
+        TravelRow(xTravel, onXTravelChange, yTravel, onYTravelChange, zTravel, onZTravelChange)
+        ControlFields(
+            spindleTaper, onSpindleTaperChange,
+            controlSystem, onControlSystemChange,
+            axisCount, onAxisCountChange
+        )
+    }
 }
+
 // HMC FORM
 
 @Composable
@@ -133,79 +153,62 @@ fun HMCForm(
     bAxisDegree: String,
     onBAxisDegreeChange: (String) -> Unit
 ) {
-
-    // Reuse VMC fields
-    VMCForm(
-        xTravel = xTravel,
-        onXTravelChange = onXTravelChange,
-
-        yTravel = yTravel,
-        onYTravelChange = onYTravelChange,
-
-        zTravel = zTravel,
-        onZTravelChange = onZTravelChange,
-
-        spindleTaper = spindleTaper,
-        onSpindleTaperChange = onSpindleTaperChange,
-
-        controlSystem = controlSystem,
-        onControlSystemChange = onControlSystemChange,
-
-        axisCount = axisCount,
-        onAxisCountChange = onAxisCountChange
-    )
-
-    Spacer(modifier = Modifier.height(20.dp))
-
-    Text(
-        text = "HMC Specific",
-        style = MaterialTheme.typography.titleMedium
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = palletSize,
-        onValueChange = onPalletSizeChange,
-        label = { Text("Pallet Size (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = numberOfPallets,
-        onValueChange = onNumberOfPalletsChange,
-        label = { Text("Number of Pallets") },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-
-        Text("B Axis")
-
-        Switch(
-            checked = bAxis,
-            onCheckedChange = onBAxisChange
+    val c = CtiTheme.colors
+    Column(Modifier.fillMaxWidth()) {
+        VMCForm(
+            xTravel = xTravel,
+            onXTravelChange = onXTravelChange,
+            yTravel = yTravel,
+            onYTravelChange = onYTravelChange,
+            zTravel = zTravel,
+            onZTravelChange = onZTravelChange,
+            spindleTaper = spindleTaper,
+            onSpindleTaperChange = onSpindleTaperChange,
+            controlSystem = controlSystem,
+            onControlSystemChange = onControlSystemChange,
+            axisCount = axisCount,
+            onAxisCountChange = onAxisCountChange
         )
+
+        Spacer(Modifier.height(18.dp))
+        HorizontalDivider(color = c.hairline)
+        Spacer(Modifier.height(14.dp))
+        SpecGroupLabel("HMC specific")
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Pallet Size", palletSize, onPalletSizeChange, "mm")
+            NumField("No. of Pallets", numberOfPallets, onNumberOfPalletsChange)
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("B Axis", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                Text("Rotary table on the B axis", style = MaterialTheme.typography.bodySmall, color = c.inkMute)
+            }
+            Switch(
+                checked = bAxis,
+                onCheckedChange = onBAxisChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = c.accent,
+                    checkedThumbColor = androidx.compose.ui.graphics.Color.White
+                )
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+        CtiTextField(
+                value = bAxisDegree,
+                onValueChange = onBAxisDegreeChange,
+                label = "B Axis Degree",
+                suffix = "°",
+                modifier = Modifier.fillMaxWidth()
+            )
     }
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = bAxisDegree,
-        onValueChange = onBAxisDegreeChange,
-        label = { Text("B Axis Degree") },
-        modifier = Modifier.fillMaxWidth()
-    )
 }
 
 // TURNING CENTRE / CNC LATHE FORM
@@ -242,127 +245,38 @@ fun TurningCentreForm(
     spindleSpeed: String,
     onSpindleSpeedChange: (String) -> Unit
 ) {
+    val c = CtiTheme.colors
+    Column(Modifier.fillMaxWidth()) {
+        TravelRow(xTravel, onXTravelChange, null, null, zTravel, onZTravelChange)
+        ControlFields(
+            spindleTaper, onSpindleTaperChange,
+            controlSystem, onControlSystemChange,
+            axisCount, onAxisCountChange
+        )
 
-    Text(
-        text = "Turning Centre",
-        style = MaterialTheme.typography.titleMedium
-    )
+        Spacer(Modifier.height(18.dp))
+        HorizontalDivider(color = c.hairline)
+        Spacer(Modifier.height(14.dp))
+        SpecGroupLabel("Turning centre specific")
 
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = xTravel,
-        onValueChange = onXTravelChange,
-        label = { Text("X Travel (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = zTravel,
-        onValueChange = onZTravelChange,
-        label = { Text("Z Travel (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = spindleTaper,
-        onValueChange = onSpindleTaperChange,
-        label = { Text("Spindle Taper") },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = controlSystem,
-        onValueChange = onControlSystemChange,
-        label = { Text("Control System") },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = axisCount,
-        onValueChange = onAxisCountChange,
-        label = { Text("Axis Count") },
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(20.dp))
-
-    Text(
-        text = "Turning Centre Specific",
-        style = MaterialTheme.typography.titleMedium
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = maxTurningDiameter,
-        onValueChange = onMaxTurningDiameterChange,
-        label = { Text("Max Turning Diameter (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = maxTurningLength,
-        onValueChange = onMaxTurningLengthChange,
-        label = { Text("Max Turning Length (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = chuckSize,
-        onValueChange = onChuckSizeChange,
-        label = { Text("Chuck Size (inch)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = spindleBore,
-        onValueChange = onSpindleBoreChange,
-        label = { Text("Spindle Bore (mm)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    OutlinedTextField(
-        value = spindleSpeed,
-        onValueChange = onSpindleSpeedChange,
-        label = { Text("Max Spindle Speed (RPM)") },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Max Turning Ø", maxTurningDiameter, onMaxTurningDiameterChange, "mm")
+            NumField("Max Turning Length", maxTurningLength, onMaxTurningLengthChange, "mm")
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Chuck Size", chuckSize, onChuckSizeChange, "inch")
+            NumField("Spindle Bore", spindleBore, onSpindleBoreChange, "mm")
+        }
+        Spacer(Modifier.height(10.dp))
+        CtiTextField(
+            value = spindleSpeed,
+            onValueChange = onSpindleSpeedChange,
+            label = "Max Spindle Speed",
+            suffix = "RPM",
+            keyboardOptions = numeric,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
+

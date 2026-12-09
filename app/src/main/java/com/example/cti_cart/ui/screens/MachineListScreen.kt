@@ -96,8 +96,10 @@ private fun imageUrlOf(machine: Map<String, Any>): String? =
 // -------------------- MACHINE LIST SECTION (bottom of Add Machine) --------------------
 
 @Composable
-fun MachineListSection(navController: NavController) {
-    val state = rememberSupplierMachines()
+fun MachineListSection(
+    navController: NavController,
+    state: SupplierMachinesState = rememberSupplierMachines()
+) {
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<MachineUi?>(null) }
 
