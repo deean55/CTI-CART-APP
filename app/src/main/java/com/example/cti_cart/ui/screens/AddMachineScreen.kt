@@ -615,13 +615,6 @@ fun AddMachineScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text(
-            text = "Added Machines",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
         MachineListSection(navController)
     }
 }
