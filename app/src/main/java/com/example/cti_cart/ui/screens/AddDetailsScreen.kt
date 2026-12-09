@@ -1,176 +1,442 @@
 package com.example.cti_cart.ui.screens
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LocationOn
-
-import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.navigation.NavController
-import android.net.Uri
+import coil.compose.AsyncImage
+import com.example.cti_cart.data.FirebaseRepository
+import com.example.cti_cart.model.CompanyDetails
+import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.CtiTextField
+import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.IconBadge
+import com.example.cti_cart.ui.designsystem.SkeletonList
+import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
+
+/** Company name: required, at least 2 characters. */
+private fun companyNameError(value: String): String? = when {
+    value.isBlank() -> "Company name is required"
+    value.trim().length < 2 -> "Enter a valid company name"
+    else -> null
+}
+
+/** Contact: required, 10–15 digits (optional leading +, spaces/dashes allowed). */
+private fun contactError(value: String): String? {
+    val trimmed = value.trim()
+    if (trimmed.isEmpty()) return "Contact number is required"
+    val digits = trimmed.filter { it.isDigit() }
+    val allowed = trimmed.all { it.isDigit() || it in "+ -()" }
+    return if (!allowed || digits.length !in 10..15) "Enter a valid phone number (10–15 digits)" else null
+}
+
+private fun displayNameOf(context: android.content.Context, uri: Uri): String {
+    try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (i >= 0) c.getString(i)?.let { if (it.isNotBlank()) return it }
+            }
+        }
+    } catch (_: Exception) {
+    }
+    return uri.lastPathSegment ?: "Selected file"
+}
 
 @Composable
 fun AddDetailsScreen(navController: NavController) {
+    RoleTheme(supplier = true) { AddDetailsContent(navController) }
+}
 
-    var companyName by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var contact by remember { mutableStateOf("") }
+@Composable
+private fun AddDetailsContent(navController: NavController) {
+    val context = LocalContext.current
+    val c = CtiTheme.colors
 
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
-    var certificateUri by remember { mutableStateOf<Uri?>(null) }
-    val photoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        photoUri = uri
+    // Form state is saveable so it survives going to the map picker and back.
+    var companyName by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf("") }
+    var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var certificateUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var savedPhotoUrl by rememberSaveable { mutableStateOf("") }
+    var savedCertificateUrl by rememberSaveable { mutableStateOf("") }
+    var latitude by rememberSaveable { mutableStateOf<Double?>(null) }
+    var longitude by rememberSaveable { mutableStateOf<Double?>(null) }
+
+    var prefilled by rememberSaveable { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf("") }
+    var saveError by remember { mutableStateOf("") }
+    var showValidation by rememberSaveable { mutableStateOf(false) }
+
+    // Prefill from saved company details (once)
+    LaunchedEffect(Unit) {
+        if (prefilled) {
+            isLoading = false
+            return@LaunchedEffect
+        }
+        FirebaseRepository.loadCompanyDetails(
+            onResult = { d ->
+                if (d != null && !prefilled) {
+                    if (companyName.isBlank()) companyName = d.companyName
+                    if (location.isBlank()) location = d.location
+                    if (address.isBlank()) address = d.address
+                    if (contact.isBlank()) contact = d.contact
+                    savedPhotoUrl = d.photoUrl
+                    savedCertificateUrl = d.certificateUrl
+                    if (latitude == null) latitude = d.latitude
+                    if (longitude == null) longitude = d.longitude
+                    prefilled = true
+                }
+                isLoading = false
+            },
+            onFailure = {
+                loadError = it.message ?: "Unable to load company details."
+                isLoading = false
+            }
+        )
     }
 
-    val certPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        certificateUri = uri
+    // Receive selected location from MapPickerScreen
+    val handle = navController.currentBackStackEntry?.savedStateHandle
+    val selectedLocation = handle?.getStateFlow("selected_location", "")?.collectAsState()
+    val selectedLat = handle?.getStateFlow("selected_latitude", 0.0)?.collectAsState()
+    val selectedLng = handle?.getStateFlow("selected_longitude", 0.0)?.collectAsState()
+
+    LaunchedEffect(selectedLocation?.value) {
+        val picked = selectedLocation?.value
+        if (!picked.isNullOrEmpty()) {
+            location = picked
+            val lat = selectedLat?.value ?: 0.0
+            val lng = selectedLng?.value ?: 0.0
+            if (lat != 0.0 || lng != 0.0) {
+                latitude = lat
+                longitude = lng
+            }
+            // Consume so reopening the screen later doesn't re-apply an old pick
+            handle["selected_location"] = ""
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) photoUri = uri
+    }
+    val certPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) certificateUri = uri
+    }
+
+    val nameErr = companyNameError(companyName)
+    val contactErr = contactError(contact)
+
+    fun save() {
+        showValidation = true
+        if (nameErr != null || contactErr != null) return
+        isSaving = true
+        saveError = ""
+        FirebaseRepository.saveCompanyDetails(
+            details = CompanyDetails(
+                companyName = companyName.trim(),
+                location = location.trim(),
+                address = address.trim(),
+                contact = contact.trim(),
+                photoUrl = savedPhotoUrl,
+                certificateUrl = savedCertificateUrl,
+                latitude = latitude,
+                longitude = longitude
+            ),
+            newPhotoUri = photoUri,
+            newCertificateUri = certificateUri,
+            onSuccess = {
+                isSaving = false
+                Toast.makeText(context, "Company details saved", Toast.LENGTH_SHORT).show()
+                navController.popBackStack()
+            },
+            onFailure = {
+                isSaving = false
+                saveError = it.message ?: "Unable to save company details."
+            }
+        )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState())
+            .background(c.background)
+            .imePadding()
+            .navigationBarsPadding()
     ) {
-
-        Text(
-            text = "Add Company Details",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+        CtiTopBar(
+            title = "Company details",
+            subtitle = "Your workshop profile for buyers",
+            onBack = { if (!isSaving) navController.popBackStack() }
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Company Name
-        OutlinedTextField(
-            value = companyName,
-            onValueChange = { companyName = it },
-            label = { Text("Company Name") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Upload Photo
-        UploadSection("Upload Company Photo") {
-            photoPicker.launch("image/*")
+        if (isLoading) {
+            SkeletonList(count = 3, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            return@Column
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (loadError.isNotEmpty()) ErrorBanner(loadError)
+            if (saveError.isNotEmpty()) ErrorBanner(saveError)
 
-        // Receive selected location from MapPickerScreen
-        val selectedLocation =
-            navController.currentBackStackEntry
-                ?.savedStateHandle
-                ?.getStateFlow("selected_location", "")
-                ?.collectAsState()
-
-        LaunchedEffect(selectedLocation?.value) {
-            if (!selectedLocation?.value.isNullOrEmpty()) {
-                location = selectedLocation!!.value
+            // Company
+            CtiCard(Modifier.fillMaxWidth().enterAnimation(0), contentPadding = 18.dp) {
+                CardTitle(Icons.Filled.Business, "Company")
+                Spacer(Modifier.height(14.dp))
+                CtiTextField(
+                    value = companyName,
+                    onValueChange = { companyName = it },
+                    label = "Company name *",
+                    leadingIcon = Icons.Filled.Business,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSaving,
+                    isError = showValidation && nameErr != null,
+                    supportingText = if (showValidation) nameErr else null
+                )
+                Spacer(Modifier.height(12.dp))
+                CtiTextField(
+                    value = contact,
+                    onValueChange = { contact = it },
+                    label = "Contact number *",
+                    placeholder = "e.g. +91 98765 43210",
+                    leadingIcon = Icons.Filled.Phone,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSaving,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    isError = showValidation && contactErr != null,
+                    supportingText = if (showValidation) contactErr else null
+                )
             }
-        }
 
-// Location Picker Field
-        OutlinedTextField(
-            value = location,
-            onValueChange = {},
-            readOnly = true,
-            label = {
-                Text("Location")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            trailingIcon = {
-                IconButton(
-                    onClick = {
-                                navController.navigate("map_picker")
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Pick Location"
+            // Location
+            CtiCard(Modifier.fillMaxWidth().enterAnimation(1), contentPadding = 18.dp) {
+                CardTitle(Icons.Filled.LocationOn, "Location")
+                Spacer(Modifier.height(14.dp))
+                Box {
+                    CtiTextField(
+                        value = location,
+                        onValueChange = {},
+                        label = "Location",
+                        placeholder = "Pick on map",
+                        leadingIcon = Icons.Filled.LocationOn,
+                        modifier = Modifier.fillMaxWidth(),
+                        readOnly = true,
+                        singleLine = false,
+                        trailing = {
+                            IconButton(onClick = { navController.navigate("map_picker") }, enabled = !isSaving) {
+                                Icon(Icons.Filled.Map, contentDescription = "Pick Location")
+                            }
+                        }
+                    )
+                    // Tapping anywhere on the field opens the map picker
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .padding(end = 52.dp)
+                            .clickable(enabled = !isSaving) { navController.navigate("map_picker") }
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                CtiTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = "Address",
+                    placeholder = "Plot / street, area, city, PIN",
+                    singleLine = false,
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isSaving
+                )
             }
-        )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Address
-        OutlinedTextField(
-            value = address,
-            onValueChange = { address = it },
-            label = { Text("Address") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Contact
-        OutlinedTextField(
-            value = contact,
-            onValueChange = { contact = it },
-            label = { Text("Contact Number") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Certification Upload
-        UploadSection("Upload Certification"){
-            certPicker.launch("image/*")
+            // Documents
+            CtiCard(Modifier.fillMaxWidth().enterAnimation(2), contentPadding = 18.dp) {
+                CardTitle(Icons.Filled.WorkspacePremium, "Photo & certification")
+                Spacer(Modifier.height(14.dp))
+                UploadCard(
+                    title = "Company photo",
+                    emptyHint = "Tap to upload a photo of your workshop",
+                    icon = Icons.Filled.Image,
+                    newUri = photoUri,
+                    savedUrl = savedPhotoUrl,
+                    enabled = !isSaving,
+                    onClick = { photoPicker.launch("image/*") }
+                )
+                Spacer(Modifier.height(12.dp))
+                UploadCard(
+                    title = "Certification",
+                    emptyHint = "Tap to upload a certificate (image)",
+                    icon = Icons.Filled.WorkspacePremium,
+                    newUri = certificateUri,
+                    savedUrl = savedCertificateUrl,
+                    enabled = !isSaving,
+                    onClick = { certPicker.launch("image/*") }
+                )
+            }
+            Spacer(Modifier.height(4.dp))
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(
-            onClick = {
-                // TODO: Save to Firebase
-            },
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            Text("Save Details")
+            CtiButton(
+                text = "Save details",
+                icon = Icons.Filled.Save,
+                loading = isSaving,
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { save() }
+            )
         }
     }
 }
 
 @Composable
-fun UploadSection(
-    title: String,
-    onClick: () -> Unit
-) {
-    Card(
+private fun CardTitle(icon: ImageVector, title: String) {
+    val c = CtiTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon, c.accentOnSurface, size = 34.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = c.ink)
+    }
+}
+
+@Composable
+private fun ErrorBanner(message: String) {
+    val c = CtiTheme.colors
+    val tone = c.status.rejected
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }, // 🔥 THIS TRIGGERS PICKER
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(tone.container)
+            .padding(14.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = tone.content, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = tone.content)
+    }
+}
+
+/** Upload drop-zone showing a thumbnail + file name when something is selected or already saved. */
+@Composable
+private fun UploadCard(
+    title: String,
+    emptyHint: String,
+    icon: ImageVector,
+    newUri: Uri?,
+    savedUrl: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val c = CtiTheme.colors
+    val hasFile = newUri != null || savedUrl.isNotBlank()
+    val tone = c.status.accepted
+    val outline = if (hasFile) tone.content else c.inkMute
+    val shape = RoundedCornerShape(18.dp)
+
+    val subtitle = when {
+        newUri != null -> displayNameOf(context, newUri) + " · new, tap to change"
+        savedUrl.isNotBlank() -> "Uploaded · tap to change"
+        else -> emptyHint
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (hasFile) tone.container.copy(alpha = if (c.isDark) 0.5f else 0.6f) else c.surfaceTint)
+            .border(1.5.dp, outline.copy(alpha = 0.55f), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(c.surface),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Upload, contentDescription = null)
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(title)
+            if (hasFile) {
+                AsyncImage(
+                    model = newUri ?: savedUrl,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(icon, contentDescription = null, tint = c.accentOnSurface, modifier = Modifier.size(28.dp))
+            }
         }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (hasFile) tone.content else c.inkDim,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            if (hasFile) Icons.Filled.CheckCircle else Icons.Filled.CloudUpload,
+            contentDescription = null,
+            tint = if (hasFile) tone.content else c.accentOnSurface,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }

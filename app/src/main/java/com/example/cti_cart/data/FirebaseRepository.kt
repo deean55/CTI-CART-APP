@@ -2,6 +2,7 @@ package com.example.cti_cart.data
 
 import android.net.Uri
 import android.util.Log
+import com.example.cti_cart.model.CompanyDetails
 import com.example.cti_cart.data.model.RFQ
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -115,15 +116,18 @@ object FirebaseRepository {
             }
     }
 
-    // -------------------- SAVE COMPANY DETAILS --------------------
+    // -------------------- COMPANY DETAILS --------------------
 
-    fun saveCompanyDetails(
-        data: Map<String, Any>,
-        onSuccess: () -> Unit,
+    /**
+     * Load the signed-in user's company details from users/{uid}.
+     * Prefers the nested "company" map; falls back to the top-level fields written
+     * at registration (companyName, city = map location, phone).
+     */
+    fun loadCompanyDetails(
+        onResult: (CompanyDetails?) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
         val userId = auth.currentUser?.uid
-
         if (userId == null) {
             onFailure(Exception("User not logged in"))
             return
@@ -131,12 +135,136 @@ object FirebaseRepository {
 
         firestore.collection("users")
             .document(userId)
-            .set(data)
-            .addOnSuccessListener { onSuccess() }
+            .get()
+            .addOnSuccessListener { doc ->
+                @Suppress("UNCHECKED_CAST")
+                val company = doc.get("company") as? Map<String, Any?> ?: emptyMap()
+                fun pick(key: String, vararg fallbacks: String?): String {
+                    val v = company[key] as? String
+                    if (!v.isNullOrBlank()) return v
+                    return fallbacks.firstOrNull { !it.isNullOrBlank() } ?: ""
+                }
+
+                // Registration stores the map-picked location in both "address" and "city".
+                // Only treat top-level "address" as a street address if it differs from "city".
+                val topAddress = doc.getString("address") ?: ""
+                val topCity = doc.getString("city") ?: ""
+                val streetAddress = if (topAddress.isNotBlank() && topAddress != topCity) topAddress else ""
+
+                onResult(
+                    CompanyDetails(
+                        companyName = pick("companyName", doc.getString("companyName")),
+                        location = pick("location", topCity, topAddress),
+                        address = pick("address", streetAddress),
+                        contact = pick("contact", doc.getString("contact"), doc.getString("phone")),
+                        photoUrl = pick("photoUrl"),
+                        certificateUrl = pick("certificateUrl"),
+                        latitude = (company["latitude"] as? Number)?.toDouble() ?: doc.getDouble("latitude"),
+                        longitude = (company["longitude"] as? Number)?.toDouble() ?: doc.getDouble("longitude")
+                    )
+                )
+            }
             .addOnFailureListener {
                 it.printStackTrace()
                 onFailure(it)
             }
+    }
+
+    /**
+     * Save company details to users/{uid} (merge, so role/email/etc. are kept).
+     * Newly picked photo / certificate images are uploaded to Storage first under
+     * companies/{uid}/photo_* and companies/{uid}/certificate_*; existing URLs are kept
+     * when no new image was picked.
+     */
+    fun saveCompanyDetails(
+        details: CompanyDetails,
+        newPhotoUri: Uri?,
+        newCertificateUri: Uri?,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val userId = auth.currentUser?.uid
+        if (userId == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+
+        uploadCompanyAsset(newPhotoUri, userId, "photo", details.photoUrl, onFailure) { photoUrl ->
+            uploadCompanyAsset(newCertificateUri, userId, "certificate", details.certificateUrl, onFailure) { certificateUrl ->
+
+                val company = hashMapOf<String, Any>(
+                    "companyName" to details.companyName,
+                    "location" to details.location,
+                    "address" to details.address,
+                    "contact" to details.contact,
+                    "photoUrl" to photoUrl,
+                    "certificateUrl" to certificateUrl,
+                    "updatedAt" to System.currentTimeMillis()
+                )
+                details.latitude?.let { company["latitude"] = it }
+                details.longitude?.let { company["longitude"] = it }
+
+                // Top-level companyName is what other screens read (e.g. supplier name on quotes).
+                val data = hashMapOf<String, Any>(
+                    "companyName" to details.companyName,
+                    "company" to company
+                )
+                details.latitude?.let { data["latitude"] = it }
+                details.longitude?.let { data["longitude"] = it }
+
+                firestore.collection("users")
+                    .document(userId)
+                    .set(data, SetOptions.merge())
+                    .addOnSuccessListener { onSuccess() }
+                    .addOnFailureListener {
+                        it.printStackTrace()
+                        onFailure(it)
+                    }
+            }
+        }
+    }
+
+    /** Upload to companies/{uid}/{prefix}_{uuid}.<ext>; passes [existingUrl] through when [uri] is null. */
+    private fun uploadCompanyAsset(
+        uri: Uri?,
+        uid: String,
+        prefix: String,
+        existingUrl: String,
+        onFailure: (Exception) -> Unit,
+        onDone: (String) -> Unit
+    ) {
+        if (uri == null) {
+            onDone(existingUrl)
+            return
+        }
+        val ext = storageExtensionFor(uri)
+        val ref = storage.reference.child("companies/$uid/${prefix}_${UUID.randomUUID()}.$ext")
+        ref.putFile(uri)
+            .continueWithTask { task ->
+                if (!task.isSuccessful) throw task.exception ?: Exception("Upload failed")
+                ref.downloadUrl
+            }
+            .addOnSuccessListener { url -> onDone(url.toString()) }
+            .addOnFailureListener {
+                it.printStackTrace()
+                onFailure(it)
+            }
+    }
+
+    /** File extension for the Storage object, from the picked file's MIME type. */
+    private fun storageExtensionFor(uri: Uri): String {
+        val mime = try {
+            com.google.firebase.FirebaseApp.getInstance().applicationContext
+                .contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        return when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "application/pdf" -> "pdf"
+            else -> "jpg"
+        }
     }
 
     // -------------------- ADD MACHINE --------------------
