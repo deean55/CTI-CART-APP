@@ -1,5 +1,6 @@
 package com.example.cti_cart.ui.screens
 
+import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -15,6 +16,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -36,7 +39,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.navigation.NavController
+import java.io.File
 import coil.compose.AsyncImage
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.model.CompanyDetails
@@ -162,6 +167,42 @@ private fun AddDetailsContent(navController: NavController) {
     }
     val certPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) certificateUri = uri
+    }
+
+    // Which upload block the chooser / camera is for: "photo" or "certificate" ("" = none).
+    // Saveable so a camera capture still lands in the right block if the app is killed meanwhile.
+    var chooserTarget by rememberSaveable { mutableStateOf("") }
+    var cameraTarget by rememberSaveable { mutableStateOf("") }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val captured = pendingCameraUri
+        if (success && captured != null) {
+            if (cameraTarget == "photo") photoUri = captured
+            else if (cameraTarget == "certificate") certificateUri = captured
+        } else if (captured != null) {
+            // Cancelled: remove the empty temp file
+            runCatching { context.contentResolver.delete(captured, null, null) }
+        }
+        pendingCameraUri = null
+        cameraTarget = ""
+    }
+
+    fun launchCamera(target: String) {
+        try {
+            val uri = createCameraImageUri(context, target)
+            pendingCameraUri = uri
+            cameraTarget = target
+            cameraLauncher.launch(uri)
+        } catch (e: Exception) {
+            pendingCameraUri = null
+            cameraTarget = ""
+            Toast.makeText(context, "Couldn't open camera: ${e.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun launchGallery(target: String) {
+        if (target == "photo") photoPicker.launch("image/*") else certPicker.launch("image/*")
     }
 
     val nameErr = companyNameError(companyName)
@@ -306,7 +347,7 @@ private fun AddDetailsContent(navController: NavController) {
                     newUri = photoUri,
                     savedUrl = savedPhotoUrl,
                     enabled = !isSaving,
-                    onClick = { photoPicker.launch("image/*") }
+                    onClick = { chooserTarget = "photo" }
                 )
                 Spacer(Modifier.height(12.dp))
                 UploadCard(
@@ -316,10 +357,26 @@ private fun AddDetailsContent(navController: NavController) {
                     newUri = certificateUri,
                     savedUrl = savedCertificateUrl,
                     enabled = !isSaving,
-                    onClick = { certPicker.launch("image/*") }
+                    onClick = { chooserTarget = "certificate" }
                 )
             }
             Spacer(Modifier.height(4.dp))
+        }
+
+        if (chooserTarget.isNotEmpty()) {
+            val target = chooserTarget
+            ImageSourceSheet(
+                title = if (target == "photo") "Company photo" else "Certification",
+                onDismiss = { chooserTarget = "" },
+                onCamera = {
+                    chooserTarget = ""
+                    launchCamera(target)
+                },
+                onGallery = {
+                    chooserTarget = ""
+                    launchGallery(target)
+                }
+            )
         }
 
         Row(
@@ -438,5 +495,78 @@ private fun UploadCard(
             tint = if (hasFile) tone.content else c.accentOnSurface,
             modifier = Modifier.size(24.dp)
         )
+    }
+}
+
+/** Creates an empty JPG in cacheDir/camera and returns a FileProvider content Uri for the camera app. */
+private fun createCameraImageUri(context: Context, target: String): Uri {
+    val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+    val file = File.createTempFile("${target}_", ".jpg", dir)
+    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+}
+
+/** Bottom sheet: Take photo (camera) or Choose from gallery. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImageSourceSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit
+) {
+    val c = CtiTheme.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        contentColor = c.ink,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = c.hairline) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
+            Text(
+                "Take a new photo or choose one from your gallery",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.inkMute
+            )
+            Spacer(Modifier.height(4.dp))
+            ImageSourceOption(
+                icon = Icons.Filled.PhotoCamera,
+                title = "Take photo",
+                subtitle = "Use the camera",
+                onClick = onCamera
+            )
+            ImageSourceOption(
+                icon = Icons.Filled.PhotoLibrary,
+                title = "Choose from gallery",
+                subtitle = "Pick an existing image",
+                onClick = onGallery
+            )
+        }
+    }
+}
+
+@Composable
+private fun ImageSourceOption(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val c = CtiTheme.colors
+    CtiCard(Modifier.fillMaxWidth(), onClick = onClick, color = c.surfaceTint, contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(icon, c.accentOnSurface, size = 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkMute)
+            }
+        }
     }
 }
