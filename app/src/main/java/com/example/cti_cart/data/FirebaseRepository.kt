@@ -3,6 +3,7 @@ package com.example.cti_cart.data
 import android.net.Uri
 import android.util.Log
 import com.example.cti_cart.model.CompanyDetails
+import com.example.cti_cart.model.Certificate
 import com.example.cti_cart.data.model.RFQ
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -674,6 +675,237 @@ object FirebaseRepository {
             }
             .addOnFailureListener {
                 onResult(emptyList())
+            }
+    }
+
+    // -------------------- SUPPLIER CERTIFICATES --------------------
+    // Firestore: users/{uid}/certificates/{id}   Storage: companies/{uid}/certificates/{id}_*
+
+    private fun certificatesCol(uid: String) =
+        firestore.collection("users").document(uid).collection("certificates")
+
+    private fun certificateFrom(doc: com.google.firebase.firestore.DocumentSnapshot): Certificate? {
+        if (!doc.exists()) return null
+        return Certificate(
+            id = doc.id,
+            name = doc.getString("name") ?: "",
+            issuer = doc.getString("issuer") ?: "",
+            expiryMillis = (doc.get("expiryMillis") as? Number)?.toLong(),
+            fileUrl = doc.getString("fileUrl") ?: "",
+            fileType = doc.getString("fileType") ?: "image",
+            createdAt = (doc.get("createdAt") as? Number)?.toLong() ?: 0L
+        )
+    }
+
+    /** All certificates of the signed-in supplier, newest first. */
+    fun getCertificates(
+        onResult: (List<Certificate>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        certificatesCol(uid).get()
+            .addOnSuccessListener { snap ->
+                val list = snap.documents.mapNotNull { certificateFrom(it) }
+                    .sortedByDescending { it.createdAt }
+                onResult(list)
+            }
+            .addOnFailureListener {
+                it.printStackTrace()
+                onFailure(it)
+            }
+    }
+
+    fun getCertificate(
+        certId: String,
+        onResult: (Certificate?) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        certificatesCol(uid).document(certId).get()
+            .addOnSuccessListener { onResult(certificateFrom(it)) }
+            .addOnFailureListener {
+                it.printStackTrace()
+                onFailure(it)
+            }
+    }
+
+    private fun certificateFileType(uri: Uri): String {
+        val mime = try {
+            com.google.firebase.FirebaseApp.getInstance().applicationContext.contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        return if (mime == "application/pdf" || uri.toString().endsWith(".pdf", ignoreCase = true)) "pdf" else "image"
+    }
+
+    /**
+     * Create (certId == null) or update a certificate. When [newFileUri] is set the file is
+     * uploaded first; on update the previous file is removed afterwards (best effort).
+     */
+    fun saveCertificate(
+        certId: String?,
+        name: String,
+        issuer: String,
+        expiryMillis: Long?,
+        newFileUri: Uri?,
+        existingFileUrl: String,
+        existingFileType: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        val docRef = if (certId == null) certificatesCol(uid).document() else certificatesCol(uid).document(certId)
+        val id = docRef.id
+
+        fun writeDoc(fileUrl: String, fileType: String) {
+            val data = hashMapOf<String, Any?>(
+                "name" to name,
+                "issuer" to issuer,
+                "expiryMillis" to expiryMillis,
+                "fileUrl" to fileUrl,
+                "fileType" to fileType
+            )
+            val task = if (certId == null) {
+                data["createdAt"] = System.currentTimeMillis()
+                docRef.set(data)
+            } else {
+                data["updatedAt"] = System.currentTimeMillis()
+                docRef.set(data, SetOptions.merge())
+            }
+            task.addOnSuccessListener { onSuccess() }
+                .addOnFailureListener {
+                    it.printStackTrace()
+                    onFailure(it)
+                }
+        }
+
+        if (newFileUri == null) {
+            writeDoc(existingFileUrl, existingFileType)
+            return
+        }
+
+        val type = certificateFileType(newFileUri)
+        val ext = if (type == "pdf") "pdf" else storageExtensionFor(newFileUri)
+        val stamp = System.currentTimeMillis()
+        val ref = storage.reference.child("companies/$uid/certificates/${id}_$stamp.$ext")
+        val metadata = com.google.firebase.storage.StorageMetadata.Builder()
+            .setContentType(if (type == "pdf") "application/pdf" else "image/$ext".replace("jpg", "jpeg"))
+            .build()
+        ref.putFile(newFileUri, metadata)
+            .continueWithTask { task ->
+                if (!task.isSuccessful) throw task.exception ?: Exception("Upload failed")
+                ref.downloadUrl
+            }
+            .addOnSuccessListener { url ->
+                if (certId != null && existingFileUrl.isNotBlank() && existingFileUrl != url.toString()) {
+                    try {
+                        storage.getReferenceFromUrl(existingFileUrl).delete()
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                writeDoc(url.toString(), type)
+            }
+            .addOnFailureListener {
+                it.printStackTrace()
+                onFailure(it)
+            }
+    }
+
+    /** Delete the certificate document and its Storage file (best effort). */
+    fun deleteCertificate(
+        cert: Certificate,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        certificatesCol(uid).document(cert.id).delete()
+            .addOnSuccessListener {
+                if (cert.fileUrl.isNotBlank()) {
+                    try {
+                        storage.getReferenceFromUrl(cert.fileUrl).delete()
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+                onSuccess()
+            }
+            .addOnFailureListener {
+                it.printStackTrace()
+                onFailure(it)
+            }
+    }
+
+    /**
+     * One-time seed: if the supplier has no certificates yet and Company details has a
+     * certificate image (company.certificateUrl), create a "Company certificate" entry.
+     * The fixed document id "company_certificate" makes it idempotent, and the user-doc flag
+     * certificatesSeeded stops it coming back after the supplier deletes that entry.
+     */
+    fun seedCompanyCertificateIfNeeded(
+        existing: List<Certificate>,
+        onDone: (created: Boolean) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null || existing.isNotEmpty()) {
+            onDone(false)
+            return
+        }
+        val userRef = firestore.collection("users").document(uid)
+        userRef.get()
+            .addOnSuccessListener { user ->
+                if (user.getBoolean("certificatesSeeded") == true) {
+                    onDone(false)
+                    return@addOnSuccessListener
+                }
+                @Suppress("UNCHECKED_CAST")
+                val company = user.get("company") as? Map<String, Any?> ?: emptyMap()
+                val url = (company["certificateUrl"] as? String) ?: user.getString("certificateUrl") ?: ""
+                if (url.isBlank()) {
+                    onDone(false)
+                    return@addOnSuccessListener
+                }
+                val isPdf = url.substringBefore('?').let {
+                    try { java.net.URLDecoder.decode(it, "UTF-8") } catch (e: Exception) { it }
+                }.endsWith(".pdf", ignoreCase = true)
+                val data = hashMapOf<String, Any?>(
+                    "name" to "Company certificate",
+                    "issuer" to "",
+                    "expiryMillis" to null,
+                    "fileUrl" to url,
+                    "fileType" to if (isPdf) "pdf" else "image",
+                    "createdAt" to System.currentTimeMillis(),
+                    "importedFromCompany" to true
+                )
+                certificatesCol(uid).document("company_certificate").set(data)
+                    .addOnSuccessListener {
+                        userRef.set(mapOf("certificatesSeeded" to true), SetOptions.merge())
+                        onDone(true)
+                    }
+                    .addOnFailureListener {
+                        it.printStackTrace()
+                        onDone(false)
+                    }
+            }
+            .addOnFailureListener {
+                it.printStackTrace()
+                onDone(false)
             }
     }
 }

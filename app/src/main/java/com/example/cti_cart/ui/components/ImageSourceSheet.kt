@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +45,8 @@ fun ImageSourceSheet(
     title: String,
     onDismiss: () -> Unit,
     onCamera: () -> Unit,
-    onGallery: () -> Unit
+    onGallery: () -> Unit,
+    onPdf: (() -> Unit)? = null
 ) {
     val c = CtiTheme.colors
     ModalBottomSheet(
@@ -62,13 +64,17 @@ fun ImageSourceSheet(
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = c.ink)
             Text(
-                "Take a new photo or choose one from your gallery",
+                if (onPdf != null) "Take a photo, choose an image, or upload a PDF"
+                else "Take a new photo or choose one from your gallery",
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.inkMute
             )
             Spacer(Modifier.height(4.dp))
             ImageSourceOption(Icons.Filled.PhotoCamera, "Take photo", "Use the camera", onCamera)
             ImageSourceOption(Icons.Filled.PhotoLibrary, "Choose from gallery", "Pick an existing image", onGallery)
+            if (onPdf != null) {
+                ImageSourceOption(Icons.Filled.PictureAsPdf, "Upload PDF", "Pick a PDF document", onPdf)
+            }
         }
     }
 }

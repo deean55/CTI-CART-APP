@@ -367,7 +367,22 @@ private fun SupplierDashboardContent(navController: NavController) {
             }
 
             CtiCard(
-                Modifier.fillMaxWidth().animateContentSize().enterAnimation(8),
+                Modifier.fillMaxWidth().enterAnimation(8),
+                onClick = { navController.navigate("view_certificates") }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Filled.WorkspacePremium, c.accentOnSurface, size = 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Certificates", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                        Text("Add or view certifications", style = MaterialTheme.typography.bodySmall, color = c.inkMute)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = c.inkMute)
+                }
+            }
+
+            CtiCard(
+                Modifier.fillMaxWidth().animateContentSize().enterAnimation(9),
                 onClick = { showHistory = !showHistory }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

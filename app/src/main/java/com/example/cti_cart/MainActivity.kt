@@ -9,6 +9,8 @@ import com.example.cti_cart.ui.screens.LoginScreen
 
 import com.example.cti_cart.ui.screens.OtpLoginScreen
 import com.example.cti_cart.ui.screens.ViewMachinesScreen
+import com.example.cti_cart.ui.screens.CertificatesScreen
+import com.example.cti_cart.ui.screens.CertificateFormScreen
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -175,8 +177,11 @@ class MainActivity : ComponentActivity() {
 
                 composable("upload_machine") { /* UploadMachineScreen() */ }
                 composable("view_machines") { ViewMachinesScreen(navController) }
-                composable("upload_certificate") { /* UploadCertificateScreen() */ }
-                composable("view_certificates") { /* ViewCertificatesScreen() */ }
+                composable("upload_certificate") { CertificateFormScreen(navController) }
+                composable("upload_certificate/{certId}") { backStackEntry ->
+                    CertificateFormScreen(navController, backStackEntry.arguments?.getString("certId"))
+                }
+                composable("view_certificates") { CertificatesScreen(navController) }
                 composable("posted_jobs") { /* PostedJobsScreen() */ }
                 //CHAT
                 composable(
