@@ -34,7 +34,10 @@ import com.example.cti_cart.ui.theme.LocalReducedMotion
 import com.example.cti_cart.ui.theme.ThemePrefs
 import com.example.cti_cart.ui.theme.isAppInDarkTheme
 import androidx.navigation.compose.*
-import com.cti.app.ui.screens.ChatScreen
+import com.example.cti_cart.ui.screens.ChatScreen
+import com.example.cti_cart.ui.screens.MessagesScreen
+import com.example.cti_cart.ui.screens.OrdersScreen
+import com.example.cti_cart.ui.screens.OrderDetailScreen
 import com.example.cti_cart.ui.screens.AddDetailsScreen
 import com.example.cti_cart.ui.screens.AddMachineScreen
 import com.example.cti_cart.ui.screens.BuyerDashboardScreen
@@ -194,6 +197,26 @@ class MainActivity : ComponentActivity() {
                     ChatScreen(
                         chatId = chatId,
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                // MESSAGES + ORDERS (role = "buyer" | "supplier")
+                composable("messages/{role}") { backStackEntry ->
+                    MessagesScreen(
+                        navController,
+                        supplier = backStackEntry.arguments?.getString("role") == "supplier"
+                    )
+                }
+                composable("orders/{role}") { backStackEntry ->
+                    OrdersScreen(
+                        navController,
+                        supplier = backStackEntry.arguments?.getString("role") == "supplier"
+                    )
+                }
+                composable("order/{orderId}/{role}") { backStackEntry ->
+                    OrderDetailScreen(
+                        navController,
+                        orderId = backStackEntry.arguments?.getString("orderId") ?: "",
+                        supplier = backStackEntry.arguments?.getString("role") == "supplier"
                     )
                 }
                 composable("otp") {

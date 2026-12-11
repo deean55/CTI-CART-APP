@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
+import com.example.cti_cart.data.ChatRepository
+import com.google.firebase.firestore.SetOptions
 import com.example.cti_cart.data.model.RFQ
 import com.example.cti_cart.data.model.Quote
 import com.google.firebase.firestore.FieldValue
@@ -363,14 +365,13 @@ private fun BuyerRFQsContent(navController: NavController) {
                                                     .collection("chats")
                                                     .document(chatId)
                                                     .set(
-                                                        hashMapOf(
-                                                            "rfqId" to rfq.id,
-                                                            "buyerId" to buyerId,
-                                                            "supplierId" to supplierId,
-                                                            "createdAt" to System.currentTimeMillis()
-                                                        )
+                                                        HashMap<String, Any>(
+                                                            ChatRepository.chatCreateFields(rfq.id, buyerId, supplierId, rfq.partName)
+                                                        ).apply { put("createdAt", System.currentTimeMillis()) },
+                                                        SetOptions.merge()
                                                     )
                                                     .addOnSuccessListener {
+                                                        ChatRepository.saveMyNameOnChat(chatId, "supplier")
 
                                                         Log.d("CHAT_DEBUG", "Chat created successfully")
 

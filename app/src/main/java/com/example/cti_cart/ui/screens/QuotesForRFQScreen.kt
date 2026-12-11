@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
+import com.example.cti_cart.data.OrderRepository
 import com.example.cti_cart.data.model.Quote
 import com.example.cti_cart.ui.designsystem.CtiButton
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
@@ -140,18 +141,25 @@ private fun QuoteCard(
     fun update(status: String, fallbackError: String) {
         isUpdating = true
         actionError = ""
-        FirebaseRepository.updateQuoteStatus(
-            quoteId = quote.id,
-            status = status,
-            onSuccess = {
-                isUpdating = false
-                onStatusChanged()
-            },
-            onFailure = {
-                isUpdating = false
-                actionError = it.message ?: fallbackError
-            }
-        )
+        val onSuccess = {
+            isUpdating = false
+            onStatusChanged()
+        }
+        val onFailure = { e: Exception ->
+            isUpdating = false
+            actionError = e.message ?: fallbackError
+        }
+        if (status == "Accepted") {
+            // Accepting also creates the order (idempotent per quote).
+            OrderRepository.acceptQuote(quote, onSuccess, onFailure)
+        } else {
+            FirebaseRepository.updateQuoteStatus(
+                quoteId = quote.id,
+                status = status,
+                onSuccess = onSuccess,
+                onFailure = onFailure
+            )
+        }
     }
 
     CtiCard(modifier = modifier.fillMaxWidth().animateContentSize()) {

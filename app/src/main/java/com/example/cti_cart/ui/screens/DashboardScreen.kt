@@ -366,8 +366,19 @@ private fun SupplierDashboardContent(navController: NavController) {
                 ) { navController.navigate("my_quotes") }
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DashboardTile(
+                    "My orders", "Track production", Icons.Filled.LocalShipping,
+                    Modifier.weight(1f).enterAnimation(8)
+                ) { navController.navigate("orders/supplier") }
+                DashboardTile(
+                    "Messages", "Chats with buyers", Icons.Filled.Chat,
+                    Modifier.weight(1f).enterAnimation(8)
+                ) { navController.navigate("messages/supplier") }
+            }
+
             CtiCard(
-                Modifier.fillMaxWidth().enterAnimation(8),
+                Modifier.fillMaxWidth().enterAnimation(9),
                 onClick = { navController.navigate("view_certificates") }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -382,7 +393,7 @@ private fun SupplierDashboardContent(navController: NavController) {
             }
 
             CtiCard(
-                Modifier.fillMaxWidth().animateContentSize().enterAnimation(9),
+                Modifier.fillMaxWidth().animateContentSize().enterAnimation(10),
                 onClick = { showHistory = !showHistory }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -515,12 +526,12 @@ private fun BuyerDashboardContent(navController: NavController) {
                 ) { navController.navigate("my_rfqs") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                DashboardTile("Orders", "Track production", Icons.Filled.LocalShipping, Modifier.weight(1f).enterAnimation(6), soon = true) { comingSoon("Orders") }
+                DashboardTile("Orders", "Track production", Icons.Filled.LocalShipping, Modifier.weight(1f).enterAnimation(6)) { navController.navigate("orders/buyer") }
                 DashboardTile("Saved suppliers", "Your shortlist", Icons.Filled.Bookmark, Modifier.weight(1f).enterAnimation(7), soon = true) { comingSoon("Saved Suppliers") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 DashboardTile("Browse suppliers", "Shops near you", Icons.Filled.Storefront, Modifier.weight(1f).enterAnimation(8), soon = true) { comingSoon("Browse Suppliers") }
-                DashboardTile("Messages", "Chats with shops", Icons.Filled.Chat, Modifier.weight(1f).enterAnimation(9), soon = true) { comingSoon("Messages") }
+                DashboardTile("Messages", "Chats with shops", Icons.Filled.Chat, Modifier.weight(1f).enterAnimation(9)) { navController.navigate("messages/buyer") }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))

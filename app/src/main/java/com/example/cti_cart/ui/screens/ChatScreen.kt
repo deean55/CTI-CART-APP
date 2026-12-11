@@ -1,170 +1,240 @@
-package com.cti.app.ui.screens
+package com.example.cti_cart.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-
+import com.example.cti_cart.data.ChatRepository
 import com.example.cti_cart.data.FirebaseRepository
-import com.google.firebase.firestore.FieldValue
-
-data class ChatMessage(
-    val senderId: String = "",
-    val message: String = "",
-    val timestamp: Long = 0L
-)
+import com.example.cti_cart.model.ChatMessage
+import com.example.cti_cart.model.ChatSummary
+import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.ctiFieldColors
+import com.example.cti_cart.ui.theme.CtiTheme
+import com.example.cti_cart.ui.theme.RoleTheme
+import com.example.cti_cart.ui.theme.White
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
-fun ChatScreen(
-    chatId: String,
-    onBack: (() -> Unit)? = null
-) {
-    var message by remember { mutableStateOf("") }
+fun ChatScreen(chatId: String, onBack: (() -> Unit)? = null) {
+    val me = FirebaseRepository.auth.currentUser?.uid ?: ""
+    var chat by remember { mutableStateOf<ChatSummary?>(null) }
+    var chatLoaded by remember { mutableStateOf(false) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var myName by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf("") }
 
-    val currentUserId =
-        FirebaseRepository.auth.currentUser?.uid ?: ""
+    DisposableEffect(chatId) {
+        val chatReg = ChatRepository.listenChat(chatId) { chat = it; chatLoaded = true }
+        val msgReg = ChatRepository.listenMessages(
+            chatId,
+            onChange = { messages = it; error = null },
+            onError = { error = it.message ?: "Couldn't load this conversation." }
+        )
+        ChatRepository.loadMyName { myName = it }
+        ChatRepository.markRead(chatId) // opening the chat marks it read
+        onDispose {
+            chatReg.remove(); msgReg.remove()
+            ChatRepository.markRead(chatId) // anything that arrived while open counts as read
+        }
+    }
 
-
-    LaunchedEffect(chatId) {
-
-        FirebaseRepository.firestore
-            .collection("chats")
-            .document(chatId)
-            .collection("messages")
-            .orderBy("timestamp")
-            .addSnapshotListener { value, _ ->
-
-                messages =
-                    value?.documents?.mapNotNull {
-                        it.toObject(ChatMessage::class.java)
-                    } ?: emptyList()
+    val supplierSide = chat?.let { it.supplierId == me } ?: false
+    RoleTheme(supplier = supplierSide) {
+        ChatLayout(
+            title = chat?.otherName(me) ?: if (chatLoaded) "Chat" else "",
+            subtitle = chat?.partName?.takeIf { it.isNotBlank() },
+            messages = messages,
+            myUid = me,
+            input = input,
+            onInputChange = { input = it },
+            error = error,
+            onBack = onBack,
+            onSend = {
+                val text = input.trim()
+                if (text.isNotEmpty()) {
+                    ChatRepository.sendMessage(chat, chatId, text, myName) { error = it.message ?: "Message not sent." }
+                    input = ""
+                }
             }
+        )
+    }
+}
+
+/** Stateless layout (also used for previews). */
+@Composable
+fun ChatLayout(
+    title: String,
+    subtitle: String?,
+    messages: List<ChatMessage>,
+    myUid: String,
+    input: String,
+    onInputChange: (String) -> Unit,
+    error: String?,
+    onBack: (() -> Unit)?,
+    onSend: () -> Unit
+) {
+    val c = CtiTheme.colors
+    val listState = rememberLazyListState()
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
     Column(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
-            .navigationBarsPadding()
+            .background(c.background)
             .imePadding()
     ) {
+        CtiTopBar(title = title, subtitle = subtitle, onBack = onBack)
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back"
-                    )
-                }
-            }
+        if (error != null) {
             Text(
-                text = "Chat",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
             )
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-        ) {
-
-            items(messages) { chatMessage ->
-
-                val isMine =
-                    chatMessage.senderId == currentUserId
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        if (isMine)
-                            Arrangement.End
-                        else
-                            Arrangement.Start
-                ) {
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color =
-                            if (isMine)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier
-                            .padding(4.dp)
-                    ) {
-
-                        Text(
-                            text = chatMessage.message,
-                            modifier = Modifier.padding(12.dp),
-                            color =
-                                if (isMine)
-                                    MaterialTheme.colorScheme.onPrimary
-                                else
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (messages.isEmpty() && error == null) {
+                Text(
+                    "No messages yet.\nSay hello and share any details about the part.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.inkMute,
+                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
             }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            OutlinedTextField(
-                value = message,
-                onValueChange = { message = it },
-                modifier = Modifier.weight(1f),
-                placeholder = {
-                    Text("Type a message")
-                }
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Button(
-                onClick = {
-
-                    if (message.isBlank()) return@Button
-
-                    val chatMessage = hashMapOf(
-                        "senderId" to currentUserId,
-                        "message" to message.trim(),
-                        "timestamp" to FieldValue.serverTimestamp()
-                    )
-
-                    FirebaseRepository.firestore
-                        .collection("chats")
-                        .document(chatId)
-                        .collection("messages")
-                        .add(chatMessage)
-
-                    message = ""
-                }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text("Send")
+                itemsIndexed(messages, key = { i, m -> m.id.ifBlank { "$i" } }) { index, m ->
+                    val mine = m.senderId == myUid
+                    val sameSenderAsPrev = messages.getOrNull(index - 1)?.senderId == m.senderId
+                    Bubble(m, mine, topGap = if (index > 0 && !sameSenderAsPrev) 8 else 0)
+                }
             }
+        }
+
+        InputBar(input, onInputChange, onSend)
+    }
+}
+
+@Composable
+private fun Bubble(m: ChatMessage, mine: Boolean, topGap: Int) {
+    val c = CtiTheme.colors
+    val shape = RoundedCornerShape(
+        topStart = 18.dp, topEnd = 18.dp,
+        bottomStart = if (mine) 18.dp else 4.dp,
+        bottomEnd = if (mine) 4.dp else 18.dp
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = topGap.dp),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = 300.dp)
+                .clip(shape)
+                .background(if (mine) c.accent else c.surface)
+                .then(if (mine) Modifier else Modifier.border(1.dp, c.hairline, shape))
+                .padding(horizontal = 14.dp, vertical = 9.dp)
+        ) {
+            Text(
+                m.message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (mine) White else c.ink
+            )
+            if (m.timestamp > 0L) {
+                Text(
+                    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(m.timestamp)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (mine) White.copy(alpha = 0.75f) else c.inkMute,
+                    modifier = Modifier.align(Alignment.End).padding(top = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InputBar(input: String, onChange: (String) -> Unit, onSend: () -> Unit) {
+    val c = CtiTheme.colors
+    val canSend = input.isNotBlank()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(c.surface)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        OutlinedTextField(
+            value = input,
+            onValueChange = onChange,
+            placeholder = { Text("Message") },
+            shape = RoundedCornerShape(24.dp),
+            colors = ctiFieldColors(),
+            maxLines = 4,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.size(10.dp))
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(if (canSend) c.accent else c.surfaceTint)
+                .clickable(enabled = canSend, role = Role.Button, onClick = onSend),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.Send,
+                contentDescription = "Send",
+                tint = if (canSend) White else c.inkMute,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
