@@ -67,6 +67,20 @@ object FirebaseRepository {
             }
     }
 
+    /**
+     * Explicit content type for uploads (Storage rules only accept images and PDFs).
+     * Uses the picked file's MIME type when it is an image or PDF, otherwise [fallback].
+     */
+    private fun uploadMetadata(uri: Uri, fallback: String): com.google.firebase.storage.StorageMetadata {
+        val mime = try {
+            com.google.firebase.FirebaseApp.getInstance().applicationContext.contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        val type = if (mime != null && (mime.startsWith("image/") || mime == "application/pdf")) mime else fallback
+        return com.google.firebase.storage.StorageMetadata.Builder().setContentType(type).build()
+    }
+
     // -------------------- IMAGE UPLOAD --------------------
 
     fun uploadImage(
@@ -76,9 +90,15 @@ object FirebaseRepository {
         onFailure: (Exception) -> Unit
     ) {
         val fileName = "${UUID.randomUUID()}.jpg"
-        val ref = storage.reference.child("$folder/$fileName")
+        // Per-user path (machines/{uid}/...) so Storage rules can limit writes to the owner.
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        val ref = storage.reference.child("$folder/$uid/$fileName")
 
-        ref.putFile(uri)
+        ref.putFile(uri, uploadMetadata(uri, "image/jpeg"))
             .continueWithTask { task ->
                 if (!task.isSuccessful) throw task.exception ?: Exception("Upload failed")
                 ref.downloadUrl
@@ -101,9 +121,15 @@ object FirebaseRepository {
         onFailure: (Exception) -> Unit
     ) {
         val fileName = UUID.randomUUID().toString()
-        val ref = storage.reference.child("$folder/$fileName")
+        // Per-user path (rfq_files/{uid}/...) so Storage rules can limit writes to the owner.
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        val ref = storage.reference.child("$folder/$uid/$fileName")
 
-        ref.putFile(uri)
+        ref.putFile(uri, uploadMetadata(uri, "image/jpeg"))
             .continueWithTask { task ->
                 if (!task.isSuccessful) throw task.exception ?: Exception("Upload failed")
                 ref.downloadUrl
@@ -240,7 +266,7 @@ object FirebaseRepository {
         }
         val ext = storageExtensionFor(uri)
         val ref = storage.reference.child("companies/$uid/${prefix}_${UUID.randomUUID()}.$ext")
-        ref.putFile(uri)
+        ref.putFile(uri, uploadMetadata(uri, if (ext == "pdf") "application/pdf" else "image/${if (ext == "jpg") "jpeg" else ext}"))
             .continueWithTask { task ->
                 if (!task.isSuccessful) throw task.exception ?: Exception("Upload failed")
                 ref.downloadUrl

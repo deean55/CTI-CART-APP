@@ -1,3 +1,40 @@
+import java.util.Properties
+
+// ---------------------------------------------------------------------------------------------
+// Secrets: read from local.properties (gitignored), falling back to environment variables of the
+// same name. Nothing secret lives in the repo. See local.properties.example and README.md.
+// ---------------------------------------------------------------------------------------------
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun secret(name: String): String? =
+    (localProps.getProperty(name) ?: System.getenv(name))?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile = secret("CTI_RELEASE_STORE_FILE")
+val releaseStorePassword = secret("CTI_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = secret("CTI_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = secret("CTI_RELEASE_KEY_PASSWORD")
+val mapsApiKey = secret("MAPS_API_KEY")
+
+val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
+    releaseKeyAlias != null && releaseKeyPassword != null && file(releaseStoreFile).exists()
+
+if (!hasReleaseSigning) {
+    logger.warn(
+        "WARNING: release signing values are missing (or the keystore file doesn't exist). " +
+            "Release builds will be signed with the DEBUG key. Set CTI_RELEASE_STORE_FILE, " +
+            "CTI_RELEASE_STORE_PASSWORD, CTI_RELEASE_KEY_ALIAS and CTI_RELEASE_KEY_PASSWORD in local.properties."
+    )
+}
+if (mapsApiKey == null) {
+    logger.warn(
+        "WARNING: MAPS_API_KEY is not set in local.properties or the environment. " +
+            "The app builds, but Google Maps will not load tiles."
+    )
+}
+
 
 plugins {
     alias(libs.plugins.android.application)
@@ -18,21 +55,28 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        // Injected into AndroidManifest.xml (<meta-data com.google.android.geo.API_KEY>)
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey ?: ""
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("D:/CTI CART/Release Key/appkey.jks")
-            storePassword = "Tinky@55"
-            keyAlias = "upload_key"
-            keyPassword = "Tinky@55"
+        // Only defined when every value is available (see "Secrets" at the top of this file);
+        // otherwise release builds fall back to the debug keystore.
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

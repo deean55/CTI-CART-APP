@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// CNC Techno Cart - Cloud Storage security rules.
+// Signed-in users can read. Writes go only under the user's own folder, and only images (<= 15 MB)
+// or PDFs (<= 25 MB). The app sets an explicit content type on every upload.
+//
+// Note: download URLs that include a token (what the app stores in Firestore) work for anyone who
+// has the link, regardless of these rules. These rules protect listing/reading through the SDK and
+// all writes/deletes.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isImage() {
+      return request.resource.contentType != null
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    function isPdf() {
+      return request.resource.contentType == 'application/pdf';
+    }
+
+    function imageOk() {
+      return isImage() && request.resource.size <= 15 * 1024 * 1024;
+    }
+
+    function imageOrPdfOk() {
+      return imageOk() || (isPdf() && request.resource.size <= 25 * 1024 * 1024);
+    }
+
+    // Company photo, company certificate, supplier certificates:
+    //   companies/{uid}/photo_*.jpg | certificate_*.jpg | certificates/{id}_{stamp}.(jpg|png|webp|pdf)
+    match /companies/{uid}/{allPaths=**} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid && imageOrPdfOk();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Machine photos: machines/{uid}/{uuid}.jpg
+    match /machines/{uid}/{file} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid && imageOk();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // RFQ drawings: rfq_files/{uid}/{uuid}
+    match /rfq_files/{uid}/{file} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid && imageOrPdfOk();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Files uploaded by older app versions (no uid in the path): read-only.
+    match /machines/{file} {
+      allow read: if signedIn();
+    }
+    match /rfq_files/{file} {
+      allow read: if signedIn();
+    }
+  }
+}

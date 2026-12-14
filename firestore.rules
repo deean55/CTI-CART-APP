@@ -1,0 +1,224 @@
+rules_version = '2';
+
+// CNC Techno Cart - Firestore security rules.
+// Every access requires sign-in; there are no public reads or writes. Written from the queries
+// and writes the app actually makes (see FIREBASE_RULES.md for the collection-by-collection summary).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function docs() {
+      return /databases/$(database)/documents;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // users/{uid}  - profile written at registration, role selection and Company details.
+    // Contains phone, email and location, so only the owner can read it. Other users see company
+    // names via the copies stored on quotes (supplierName), chats (buyerName/supplierName) and
+    // orders (buyerName/supplierName). To let every signed-in user read profiles (e.g. for a future
+    // "Browse suppliers"), change `allow get` below to `if signedIn();`.
+    //
+    // Role: the app has a "Switch role" button, so a role may change, but only between the values
+    // the app writes. No other rule depends on role (access is decided by ownership fields), so
+    // switching grants no extra access. To make the role permanent once chosen, remove the Switch
+    // role button and add to `allow update`:
+    //   && (resource.data.get('role', '') == '' || request.resource.data.role == resource.data.role)
+    // ---------------------------------------------------------------------------------------
+    function validRole(role) {
+      return role in ['', 'supplier', 'buyer'];
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn() && me() == userId;
+      allow list: if false;
+      allow create: if signedIn() && me() == userId
+        && validRole(request.resource.data.get('role', ''));
+      allow update: if signedIn() && me() == userId
+        && validRole(request.resource.data.get('role', ''));
+      allow delete: if false;
+
+      // users/{uid}/certificates/{id}: owner writes, any signed-in user can read.
+      match /certificates/{certId} {
+        allow read: if signedIn();
+        allow create, update, delete: if signedIn() && me() == userId;
+      }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // machines/{id}  - owner is the supplierId field.
+    // ---------------------------------------------------------------------------------------
+    match /machines/{machineId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.supplierId == me();
+      allow update: if signedIn() && resource.data.supplierId == me()
+        && request.resource.data.supplierId == me();
+      allow delete: if signedIn() && resource.data.supplierId == me();
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // rfqs/{id}  - owner (buyer) is the userId field.
+    // A supplier tapping "Interested" may only add their own uid to interestedSuppliers.
+    // ---------------------------------------------------------------------------------------
+    function addsOnlyMeToInterested() {
+      let before = resource.data.get('interestedSuppliers', []);
+      let after = request.resource.data.get('interestedSuppliers', []);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['interestedSuppliers'])
+        && after.hasAll(before)
+        && me() in after
+        && after.size() <= before.size() + 1;
+    }
+
+    match /rfqs/{rfqId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == me();
+      allow update: if signedIn() && (
+        (resource.data.userId == me() && request.resource.data.userId == me())
+        || addsOnlyMeToInterested()
+      );
+      allow delete: if signedIn() && resource.data.userId == me();
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // quotes/{id}  - created by the supplier, accepted / rejected / negotiated by the buyer.
+    // Queries in the app: supplierId == me; buyerId == me; rfqId == x && buyerId == me.
+    // ---------------------------------------------------------------------------------------
+    match /quotes/{quoteId} {
+      allow read: if signedIn()
+        && (resource.data.buyerId == me() || resource.data.supplierId == me());
+
+      allow create: if signedIn()
+        && request.resource.data.supplierId == me()
+        && request.resource.data.buyerId is string
+        && request.resource.data.buyerId != ''
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.rfqId is string
+        && get(/databases/$(database)/documents/rfqs/$(request.resource.data.rfqId)).data.userId
+             == request.resource.data.buyerId;
+
+      // Buyer decision: only status (+ updatedAt), only from an open state.
+      allow update: if signedIn()
+        && resource.data.buyerId == me()
+        && resource.data.status in ['Pending', 'Negotiation']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['Accepted', 'Rejected', 'Negotiation'];
+
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // chats/{rfqId_supplierId} and chats/{id}/messages  - participants only.
+    // ---------------------------------------------------------------------------------------
+    match /chats/{chatId} {
+
+      function isParticipant(data) {
+        return data.buyerId == me() || data.supplierId == me();
+      }
+
+      // Fields the app writes on the chat document.
+      function mutableChatKeys() {
+        return ['participants', 'partName', 'buyerName', 'supplierName',
+                'lastMessage', 'lastMessageAt', 'lastSenderId', 'lastRead'];
+      }
+
+      // A user may only touch their own entry in lastRead.
+      function lastReadOnlyMine() {
+        return request.resource.data.lastRead
+          .diff(resource.data.get('lastRead', {})).affectedKeys().hasOnly([me()]);
+      }
+
+      function chatUpdateOk() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return changed.hasOnly(mutableChatKeys())
+          && (!('buyerName' in changed) || me() == resource.data.buyerId)
+          && (!('supplierName' in changed) || me() == resource.data.supplierId)
+          && (!('lastRead' in changed) || lastReadOnlyMine())
+          && (!('participants' in changed)
+              || request.resource.data.participants == [resource.data.buyerId, resource.data.supplierId])
+          && ((!('lastMessage' in changed) && !('lastMessageAt' in changed))
+              || request.resource.data.lastSenderId == me());
+      }
+
+      // resource == null lets the app listen to a chat that doesn't exist yet.
+      allow get: if signedIn() && (resource == null || isParticipant(resource.data));
+      // Matches the Messages queries: buyerId == me, supplierId == me.
+      allow list: if signedIn() && isParticipant(resource.data);
+
+      // Created when a supplier taps "Interested" (or from an order's "Message" button).
+      allow create: if signedIn()
+        && isParticipant(request.resource.data)
+        && chatId == request.resource.data.rfqId + '_' + request.resource.data.supplierId
+        && request.resource.data.keys().hasOnly(
+             ['rfqId', 'buyerId', 'supplierId', 'createdAt'].concat(mutableChatKeys()))
+        && get(/databases/$(database)/documents/rfqs/$(request.resource.data.rfqId)).data.userId
+             == request.resource.data.buyerId;
+
+      allow update: if signedIn() && isParticipant(resource.data) && chatUpdateOk();
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function chatData() {
+          return get(/databases/$(database)/documents/chats/$(chatId)).data;
+        }
+
+        allow read: if signedIn() && isParticipant(chatData());
+        allow create: if signedIn() && isParticipant(chatData())
+          && request.resource.data.keys().hasOnly(['senderId', 'message', 'timestamp'])
+          && request.resource.data.senderId == me()
+          && request.resource.data.message is string
+          && request.resource.data.message.size() > 0
+          && request.resource.data.message.size() <= 5000
+          && request.resource.data.timestamp == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // orders/{quoteId}  - created by the buyer when a quote is accepted (accept transaction and
+    // the Orders-screen backfill); the supplier moves it forward one stage at a time.
+    // ---------------------------------------------------------------------------------------
+    function nextStage(oldStage, newStage) {
+      return (oldStage == 'Confirmed' && newStage == 'In production')
+        || (oldStage == 'In production' && newStage == 'Shipped')
+        || (oldStage == 'Shipped' && newStage == 'Delivered');
+    }
+
+    match /orders/{orderId} {
+      function isParty(data) {
+        return data.buyerId == me() || data.supplierId == me();
+      }
+
+      // resource == null: the idempotent create reads the order doc before it exists.
+      allow get: if signedIn() && (resource == null || isParty(resource.data));
+      // Matches the app's queries: buyerId == me, supplierId == me.
+      allow list: if signedIn() && isParty(resource.data);
+
+      allow create: if signedIn()
+        && request.resource.data.quoteId == orderId
+        && request.resource.data.buyerId == me()
+        && request.resource.data.stage == 'Confirmed'
+        && request.resource.data.stageHistory.size() == 1
+        && get(/databases/$(database)/documents/quotes/$(orderId)).data.buyerId == me()
+        && get(/databases/$(database)/documents/quotes/$(orderId)).data.status == 'Accepted'
+        && get(/databases/$(database)/documents/quotes/$(orderId)).data.supplierId == request.resource.data.supplierId
+        && get(/databases/$(database)/documents/quotes/$(orderId)).data.rfqId == request.resource.data.rfqId
+        && get(/databases/$(database)/documents/quotes/$(orderId)).data.totalAmount == request.resource.data.totalAmount;
+
+      allow update: if signedIn()
+        && resource.data.supplierId == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage', 'stageHistory', 'updatedAt'])
+        && nextStage(resource.data.stage, request.resource.data.stage)
+        && request.resource.data.stageHistory.size() == resource.data.stageHistory.size() + 1;
+
+      allow delete: if false;
+    }
+
+    // Everything else is closed.
+  }
+}

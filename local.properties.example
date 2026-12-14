@@ -1,0 +1,14 @@
+# Copy this file to local.properties (which is gitignored) and fill in the real values.
+# Each value can alternatively come from an environment variable with the same name.
+
+# Path to the release keystore (.jks) on this machine
+CTI_RELEASE_STORE_FILE=C:/path/to/your/release-key.jks
+CTI_RELEASE_STORE_PASSWORD=your-keystore-password
+CTI_RELEASE_KEY_ALIAS=your-key-alias
+CTI_RELEASE_KEY_PASSWORD=your-key-password
+
+# Google Maps SDK for Android key (restrict it to the app package + SHA-1 in Google Cloud)
+MAPS_API_KEY=your-maps-api-key
+
+# Android SDK location is usually added by Android Studio:
+# sdk.dir=C:\\Users\\you\\AppData\\Local\\Android\\Sdk
