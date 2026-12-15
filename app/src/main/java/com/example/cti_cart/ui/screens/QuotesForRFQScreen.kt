@@ -35,6 +35,7 @@ import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.data.OrderRepository
 import com.example.cti_cart.data.model.Quote
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiIconButton
@@ -89,7 +90,7 @@ private fun QuotesForRFQContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
         CtiTopBar(
             title = "Quotes",

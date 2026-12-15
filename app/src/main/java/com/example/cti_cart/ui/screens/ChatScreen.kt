@@ -1,5 +1,11 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.ui.designsystem.ctiFieldBackground
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +49,7 @@ import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.model.ChatMessage
 import com.example.cti_cart.model.ChatSummary
 import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.ctiFieldColors
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
@@ -116,11 +123,19 @@ fun ChatLayout(
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
+    // Keep the latest message in view when the keyboard opens/closes or the input grows to more lines.
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(imeBottom > 0) {
+        if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
+    }
+    LaunchedEffect(input.count { it == '\n' }.coerceAtMost(4)) {
+        if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
+    }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .imePadding()
     ) {
         CtiTopBar(title = title, subtitle = subtitle, onBack = onBack)
@@ -178,20 +193,22 @@ private fun Bubble(m: ChatMessage, mine: Boolean, topGap: Int) {
             Modifier
                 .widthIn(max = 300.dp)
                 .clip(shape)
-                .background(if (mine) c.accent else c.surface)
-                .then(if (mine) Modifier else Modifier.border(1.dp, c.hairline, shape))
+                .then(
+                    if (mine) Modifier.background(com.example.cti_cart.ui.designsystem.accentBrush())
+                    else Modifier.background(c.surfaceTint).border(1.dp, c.hairline, shape)
+                )
                 .padding(horizontal = 14.dp, vertical = 9.dp)
         ) {
             Text(
                 m.message,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (mine) White else c.ink
+                color = if (mine) c.onAccent else c.ink
             )
             if (m.timestamp > 0L) {
                 Text(
                     SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(m.timestamp)),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (mine) White.copy(alpha = 0.75f) else c.inkMute,
+                    color = if (mine) c.onAccent.copy(alpha = 0.70f) else c.inkMute,
                     modifier = Modifier.align(Alignment.End).padding(top = 2.dp)
                 )
             }
@@ -206,7 +223,7 @@ private fun InputBar(input: String, onChange: (String) -> Unit, onSend: () -> Un
     Row(
         Modifier
             .fillMaxWidth()
-            .background(c.surface)
+            .background(com.example.cti_cart.ui.designsystem.GlassTokens.SheetFill)
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Bottom
@@ -217,8 +234,10 @@ private fun InputBar(input: String, onChange: (String) -> Unit, onSend: () -> Un
             placeholder = { Text("Message") },
             shape = RoundedCornerShape(24.dp),
             colors = ctiFieldColors(),
-            maxLines = 4,
-            modifier = Modifier.weight(1f)
+            minLines = 1,
+            maxLines = 5,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.weight(1f).ctiFieldBackground(RoundedCornerShape(24.dp))
         )
         Spacer(Modifier.size(10.dp))
         Box(
@@ -232,7 +251,7 @@ private fun InputBar(input: String, onChange: (String) -> Unit, onSend: () -> Un
             Icon(
                 Icons.AutoMirrored.Filled.Send,
                 contentDescription = "Send",
-                tint = if (canSend) White else c.inkMute,
+                tint = if (canSend) c.onAccent else c.inkMute,
                 modifier = Modifier.size(22.dp)
             )
         }

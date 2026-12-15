@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.LineArts
 import com.example.cti_cart.ui.designsystem.SpecChip
@@ -30,9 +31,9 @@ fun WelcomeScreen(navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
-        CobaltHero(
+        GlassHero(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.56f),

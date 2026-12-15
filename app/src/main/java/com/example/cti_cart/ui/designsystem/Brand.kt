@@ -62,6 +62,7 @@ fun LogoWordmarkChip(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(White)
+            .goldBorder(RoundedCornerShape(12.dp), 1.5.dp, hero = true)
             .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
         Image(

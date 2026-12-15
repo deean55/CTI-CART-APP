@@ -1,98 +1,67 @@
 package com.example.cti_cart.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-private val LightScheme = lightColorScheme(
-    primary = Cobalt,
-    onPrimary = White,
-    primaryContainer = Color(0xFFE3EAFF),
-    onPrimaryContainer = CobaltDeep,
-    secondary = Emerald,
-    onSecondary = White,
-    secondaryContainer = Color(0xFFDDF5EC),
-    onSecondaryContainer = EmeraldDeep,
-    tertiary = CobaltLight,
-    background = Paper,
-    onBackground = Ink,
-    surface = PaperRaised,
-    onSurface = Ink,
-    surfaceVariant = PaperTint,
-    onSurfaceVariant = InkDim,
-    surfaceContainerLowest = PaperRaised,
-    surfaceContainerLow = PaperRaised,
-    surfaceContainer = PaperRaised,
-    surfaceContainerHigh = PaperRaised,
-    surfaceContainerHighest = PaperTint,
-    outline = Color(0xFFD5DCF5),
-    outlineVariant = Hairline,
-    error = ErrorRed,
-    onError = White
-)
-
-private val DarkScheme = darkColorScheme(
-    primary = CobaltSoft,
-    onPrimary = Ink,
-    primaryContainer = Color(0xFF1C2A5C),
-    onPrimaryContainer = Color(0xFFDCE4FF),
-    secondary = EmeraldLight,
-    onSecondary = Ink,
-    secondaryContainer = Color(0xFF0E3328),
-    onSecondaryContainer = Color(0xFFBDF3E0),
-    tertiary = CobaltLight,
-    background = Night,
-    onBackground = Mist,
-    surface = NightRaised,
-    onSurface = Mist,
-    surfaceVariant = NightTint,
-    onSurfaceVariant = MistDim,
-    surfaceContainerLowest = Night,
-    surfaceContainerLow = NightRaised,
-    surfaceContainer = NightRaised,
-    surfaceContainerHigh = NightTint,
-    surfaceContainerHighest = NightTint,
-    outline = Color(0xFF34436A),
-    outlineVariant = NightHairline,
+/** Material scheme for the "Dark glass + gold" look (the app is always dark). */
+private val GlassScheme = darkColorScheme(
+    primary = Gold,
+    onPrimary = OnGold,
+    primaryContainer = Color(0xFF3A2F17),
+    onPrimaryContainer = GoldBright,
+    secondary = Teal,
+    onSecondary = OnGold,
+    secondaryContainer = Color(0xFF123A38),
+    onSecondaryContainer = TealLight,
+    tertiary = GoldSoft,
+    background = NavyMid,
+    onBackground = Cream,
+    surface = SheetNavy,
+    onSurface = Cream,
+    surfaceVariant = Color(0xFF222A3D),
+    onSurfaceVariant = CreamDim,
+    surfaceContainerLowest = NavyMid,
+    surfaceContainerLow = SheetNavy,
+    surfaceContainer = SheetNavy,
+    surfaceContainerHigh = Color(0xFF1B2236),
+    surfaceContainerHighest = Color(0xFF222A3D),
+    outline = Color(0x80E2BE78),
+    outlineVariant = Color(0x40E2BE78),
     error = ErrorRedDark,
-    onError = Ink
+    onError = OnGold,
+    scrim = Color(0xCC050A16)
 )
 
-val LocalCtiColors = staticCompositionLocalOf { lightCtiColors() }
+val LocalCtiColors = staticCompositionLocalOf { glassCtiColors() }
 
 object CtiTheme {
     val colors: CtiColors
         @Composable @ReadOnlyComposable get() = LocalCtiColors.current
 }
 
-@Composable
-fun isAppInDarkTheme(): Boolean = when (ThemePrefs.mode) {
-    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-    ThemeMode.LIGHT -> false
-    ThemeMode.DARK -> true
-}
-
 /**
- * App theme. Brand colours only: dynamic (wallpaper) colour is intentionally off.
+ * App theme: always "Dark glass + gold". Dynamic (wallpaper) colour is intentionally off.
  */
 @Composable
-fun CTICARTTheme(
-    darkTheme: Boolean = isAppInDarkTheme(),
-    content: @Composable () -> Unit
-) {
+fun CTICARTTheme(content: @Composable () -> Unit) {
     val reducedMotion = rememberReducedMotion()
     CompositionLocalProvider(
-        LocalCtiColors provides if (darkTheme) darkCtiColors() else lightCtiColors(),
-        LocalReducedMotion provides reducedMotion
+        LocalCtiColors provides glassCtiColors(),
+        LocalReducedMotion provides reducedMotion,
+        LocalTextSelectionColors provides TextSelectionColors(
+            handleColor = Gold,
+            backgroundColor = Gold.copy(alpha = 0.30f)
+        )
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkScheme else LightScheme,
+            colorScheme = GlassScheme,
             typography = Typography,
             shapes = Shapes,
             content = content
@@ -100,10 +69,11 @@ fun CTICARTTheme(
     }
 }
 
-/** Swap the accent to the role colour (emerald for suppliers, cobalt for buyers). */
+/**
+ * Kept for call-site compatibility: both roles share the gold accent in the glass theme
+ * (teal is reserved for status), so this no longer changes any colours.
+ */
 @Composable
-fun RoleTheme(supplier: Boolean, content: @Composable () -> Unit) {
-    val base = LocalCtiColors.current
-    val colors = if (base.isDark) darkCtiColors(supplier) else lightCtiColors(supplier)
-    CompositionLocalProvider(LocalCtiColors provides colors, content = content)
+fun RoleTheme(@Suppress("UNUSED_PARAMETER") supplier: Boolean, content: @Composable () -> Unit) {
+    content()
 }

@@ -40,6 +40,7 @@ import com.example.cti_cart.data.ChatRepository
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.model.ChatSummary
 import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiTopBar
 import com.example.cti_cart.ui.designsystem.EmptyState
 import com.example.cti_cart.ui.designsystem.SkeletonList
@@ -136,7 +137,7 @@ fun MessagesLayout(
 ) {
     val c = CtiTheme.colors
     val unreadCount = chats.count { it.unread(myUid) }
-    Column(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().glassScreen()) {
         CtiTopBar(
             title = "Messages",
             subtitle = if (unreadCount > 0) "$unreadCount unread" else null,

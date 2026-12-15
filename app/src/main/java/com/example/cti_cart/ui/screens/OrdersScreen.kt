@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Factory
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.AlertDialog
+import com.example.cti_cart.ui.designsystem.GlassAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +57,7 @@ import com.example.cti_cart.data.OrderRepository
 import com.example.cti_cart.model.Order
 import com.example.cti_cart.model.OrderStage
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiFilterChip
@@ -210,7 +211,7 @@ fun OrdersLayout(
     val delivered = orders.filter { it.isDelivered }
     val shown = if (showDelivered) delivered else active
 
-    Column(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().glassScreen()) {
         CtiTopBar(
             title = if (supplier) "My orders" else "Orders",
             subtitle = if (orders.isEmpty()) null else "${active.size} active · ${delivered.size} delivered",
@@ -356,7 +357,7 @@ fun OrderDetailLayout(
     val c = CtiTheme.colors
     var confirm by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().glassScreen()) {
         CtiTopBar(title = "Order", subtitle = order?.partName, onBack = onBack)
         when {
             isLoading && order == null -> SkeletonList(count = 2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
@@ -419,7 +420,7 @@ fun OrderDetailLayout(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .background(c.surface)
+                            .background(com.example.cti_cart.ui.designsystem.GlassTokens.SheetFill)
                             .navigationBarsPadding()
                             .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
@@ -447,7 +448,7 @@ fun OrderDetailLayout(
                 }
 
                 if (confirm && next != null) {
-                    AlertDialog(
+                    GlassAlertDialog(
                         onDismissRequest = { confirm = false },
                         title = { Text("Mark as $next?") },
                         text = { Text("${order.buyerName.ifBlank { "The buyer" }} will see this update. You can't go back to an earlier stage.") },
@@ -456,8 +457,7 @@ fun OrderDetailLayout(
                         },
                         dismissButton = {
                             TextButton(onClick = { confirm = false }) { Text("Cancel", color = c.inkDim) }
-                        },
-                        containerColor = c.surface
+                        }
                     )
                 }
             }
@@ -487,7 +487,7 @@ private fun StageTimeline(order: Order) {
                         contentAlignment = Alignment.Center
                     ) {
                         when {
-                            done -> Icon(Icons.Filled.Check, null, tint = White, modifier = Modifier.size(16.dp))
+                            done -> Icon(Icons.Filled.Check, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
                             current -> Box(Modifier.size(10.dp).clip(CircleShape).background(c.accent))
                         }
                     }

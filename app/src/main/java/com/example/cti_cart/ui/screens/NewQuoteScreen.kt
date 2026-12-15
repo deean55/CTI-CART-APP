@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Schedule
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiTextField
@@ -122,7 +123,7 @@ private fun NewQuoteContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .imePadding()
             .navigationBarsPadding()
     ) {

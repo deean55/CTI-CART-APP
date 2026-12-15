@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.AlertDialog
+import com.example.cti_cart.ui.designsystem.GlassAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -207,10 +207,8 @@ fun DeleteMachineDialog(
     onConfirm: () -> Unit
 ) {
     val c = CtiTheme.colors
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = c.surface,
         icon = { IconBadge(Icons.Filled.DeleteOutline, MaterialTheme.colorScheme.error, size = 48.dp) },
         title = { Text("Delete machine?", color = c.ink) },
         text = {

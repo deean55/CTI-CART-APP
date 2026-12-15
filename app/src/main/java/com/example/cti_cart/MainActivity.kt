@@ -16,6 +16,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
+import com.example.cti_cart.ui.designsystem.glassScreen
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,8 +32,6 @@ import androidx.compose.ui.Modifier
 import com.example.cti_cart.ui.theme.CTICARTTheme
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.LocalReducedMotion
-import com.example.cti_cart.ui.theme.ThemePrefs
-import com.example.cti_cart.ui.theme.isAppInDarkTheme
 import androidx.navigation.compose.*
 import com.example.cti_cart.ui.screens.ChatScreen
 import com.example.cti_cart.ui.screens.MessagesScreen
@@ -55,21 +54,14 @@ import com.example.cti_cart.ui.screens.SupplierDashboardScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        ThemePrefs.load(this)
+        // Dark glass + gold is always dark: transparent bars with light icons over the navy background.
+        val transparent = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(transparent),
+            navigationBarStyle = SystemBarStyle.dark(transparent)
+        )
         setContent {
-            val dark = isAppInDarkTheme()
-            DisposableEffect(dark) {
-                val transparent = android.graphics.Color.TRANSPARENT
-                enableEdgeToEdge(
-                    statusBarStyle = if (dark) SystemBarStyle.dark(transparent)
-                    else SystemBarStyle.light(transparent, transparent),
-                    navigationBarStyle = if (dark) SystemBarStyle.dark(transparent)
-                    else SystemBarStyle.light(transparent, transparent)
-                )
-                onDispose { }
-            }
-            CTICARTTheme(darkTheme = dark) {
+            CTICARTTheme {
             val navController = rememberNavController()
             val reduced = LocalReducedMotion.current
             val ms = 320
@@ -79,7 +71,7 @@ class MainActivity : ComponentActivity() {
                 startDestination = "splash",
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CtiTheme.colors.background),
+                    .glassScreen(),
                 enterTransition = {
                     if (reduced) EnterTransition.None
                     else slideInHorizontally(tween(ms)) { it / 6 } + fadeIn(tween(ms))

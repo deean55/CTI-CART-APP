@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,14 +64,13 @@ fun KpiTile(
         } else {
             Text(
                 anim.value.toInt().toString().padStart(2, '0'),
-                style = NumberText.kpi,
-                color = CtiTheme.colors.ink
+                style = NumberText.kpi.copy(brush = GlassTokens.GoldNumberBrush)
             )
         }
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = CtiTheme.colors.inkMute,
+            color = CtiTheme.colors.inkDim,
             maxLines = 2,
             minLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -100,7 +101,7 @@ fun InfoRow(
             Text(
                 value.ifBlank { "—" },
                 style = if (numeric) NumberText.value else MaterialTheme.typography.titleSmall,
-                color = c.ink,
+                color = if (numeric) c.accentOnSurface else c.ink,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f, fill = false)
             )
@@ -149,7 +150,8 @@ fun EmptyState(
             Modifier
                 .width(140.dp)
                 .height(110.dp)
-                .background(c.surfaceTint, androidx.compose.foundation.shape.RoundedCornerShape(28.dp)),
+                .background(c.surfaceTint, androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+                .goldBorder(androidx.compose.foundation.shape.RoundedCornerShape(28.dp), 1.dp),
             contentAlignment = Alignment.Center
         ) {
             LineArtImage(art, Modifier.width(110.dp).height(84.dp), stroke = c.inkDim, accent = c.accentOnSurface)

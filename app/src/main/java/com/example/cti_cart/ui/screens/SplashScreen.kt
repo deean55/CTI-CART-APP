@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.LineArt
 import com.example.cti_cart.ui.designsystem.LineArts
@@ -78,7 +79,7 @@ fun SplashScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .navigationBarsPadding()
     ) {
         HorizontalPager(
@@ -89,7 +90,7 @@ fun SplashScreen(navController: NavController) {
         ) { page ->
 
             Column(modifier = Modifier.fillMaxSize()) {
-                CobaltHero(
+                GlassHero(
                     Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(0.62f)
@@ -173,7 +174,7 @@ fun SplashScreen(navController: NavController) {
         Spacer(Modifier.weight(1f))
         if (pagerState.currentPage != pages.lastIndex) {
             TextButton(onClick = goToWelcome) {
-                Text("Skip", color = White, style = MaterialTheme.typography.labelLarge)
+                Text("Skip", color = c.accentOnSurface, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

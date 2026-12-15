@@ -2,8 +2,10 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <!-- Cobalt Studio window background (avoids a white flash before Compose draws) -->
-    <color name="cti_window_background">#FFF4F6FA</color>
+    <!-- Dark glass + gold window background (avoids a flash before Compose draws) -->
+    <color name="cti_window_background">#FF0E1424</color>
+    <color name="cti_gold">#FFE3BE78</color>
+    <color name="cti_sheet">#FF151B2C</color>
     <!-- Launcher icon background (official logo sits on white) -->
     <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>

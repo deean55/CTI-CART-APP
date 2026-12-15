@@ -61,7 +61,7 @@ fun RfqThumb(hasDrawing: Boolean, onClick: (() -> Unit)?, modifier: Modifier = M
                     .background(c.accent),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Visibility, "View drawing", tint = c.surface, modifier = Modifier.size(12.dp))
+                Icon(Icons.Filled.Visibility, "View drawing", tint = c.onAccent, modifier = Modifier.size(12.dp))
             }
         }
     }

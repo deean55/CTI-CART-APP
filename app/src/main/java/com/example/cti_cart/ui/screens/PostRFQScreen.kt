@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiTextField
 import com.example.cti_cart.ui.designsystem.CtiTopBar
@@ -75,6 +76,7 @@ private fun PostRFQContent(navController: NavController) {
     val calendar = Calendar.getInstance()
     val datePickerDialog = DatePickerDialog(
         context,
+        com.example.cti_cart.R.style.Theme_CTICART_DatePicker,
         { _, year, month, day ->
             requiredBy = "$day/${month + 1}/$year"
         },
@@ -88,7 +90,7 @@ private fun PostRFQContent(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .imePadding()
             .navigationBarsPadding()
     ) {

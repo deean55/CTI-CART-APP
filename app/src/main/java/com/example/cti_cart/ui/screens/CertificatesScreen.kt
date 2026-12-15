@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material3.AlertDialog
+import com.example.cti_cart.ui.designsystem.GlassAlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +56,7 @@ import coil.compose.AsyncImage
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.model.Certificate
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiIconButton
@@ -194,7 +195,7 @@ fun CertificatesLayout(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
         CtiTopBar(
             title = "My Certificates",
@@ -253,26 +254,22 @@ fun CertificatesLayout(
     }
 }
 
-/** Emerald "+ Add" pill for the top bar (same as My Machines). */
+/** Gold "+ Add" pill for the top bar (same as My Machines). */
 @Composable
 fun AddPill(label: String, onClick: () -> Unit) {
     val c = CtiTheme.colors
     Row(
         modifier = Modifier
             .height(40.dp)
-            .then(
-                if (!c.isDark) Modifier.shadow(8.dp, CtiShapes.pill, ambientColor = c.accent.copy(alpha = 0.3f), spotColor = c.accent.copy(alpha = 0.3f))
-                else Modifier
-            )
             .clip(CtiShapes.pill)
-            .background(c.accent)
+            .background(com.example.cti_cart.ui.designsystem.accentBrush())
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(Icons.Filled.Add, contentDescription = null, tint = White, modifier = Modifier.size(18.dp))
-        Text(label, color = White, style = MaterialTheme.typography.labelLarge)
+        Icon(Icons.Filled.Add, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(18.dp))
+        Text(label, color = c.onAccent, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -405,10 +402,8 @@ fun DeleteCertificateDialog(
     onConfirm: () -> Unit
 ) {
     val c = CtiTheme.colors
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = c.surface,
         icon = { IconBadge(Icons.Filled.DeleteOutline, MaterialTheme.colorScheme.error, size = 48.dp) },
         title = { Text("Delete certificate?", color = c.ink) },
         text = {

@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.example.cti_cart.ui.designsystem.GlassBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,13 +49,7 @@ fun ImageSourceSheet(
     onPdf: (() -> Unit)? = null
 ) {
     val c = CtiTheme.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        contentColor = c.ink,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = c.hairline) }
-    ) {
+    GlassBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -98,9 +98,9 @@ fun QuoteJourney(status: String, modifier: Modifier = Modifier) {
                             contentAlignment = Alignment.Center
                         ) {
                             when (st) {
-                                StepState.Done -> Icon(Icons.Filled.Check, null, tint = White, modifier = Modifier.size(13.dp))
-                                StepState.Failed -> Icon(Icons.Filled.Close, null, tint = White, modifier = Modifier.size(13.dp))
-                                StepState.Current -> Box(Modifier.size(8.dp).clip(CircleShape).background(White))
+                                StepState.Done -> Icon(Icons.Filled.Check, null, tint = c.onAccent, modifier = Modifier.size(13.dp))
+                                StepState.Failed -> Icon(Icons.Filled.Close, null, tint = c.onAccent, modifier = Modifier.size(13.dp))
+                                StepState.Current -> Box(Modifier.size(8.dp).clip(CircleShape).background(c.onAccent))
                                 StepState.Upcoming -> {}
                             }
                         }

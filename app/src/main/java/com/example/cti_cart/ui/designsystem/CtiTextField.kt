@@ -1,5 +1,6 @@
 package com.example.cti_cart.ui.designsystem
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -27,11 +29,15 @@ import com.example.cti_cart.ui.theme.CtiTheme
 fun ctiFieldColors() = CtiTheme.colors.let { c ->
     OutlinedTextFieldDefaults.colors(
         focusedBorderColor = c.accentOnSurface,
-        unfocusedBorderColor = c.hairline,
-        disabledBorderColor = c.hairline,
-        focusedContainerColor = c.surface,
-        unfocusedContainerColor = c.surface,
-        disabledContainerColor = c.surfaceTint,
+        unfocusedBorderColor = Color(0x66E2BE78),
+        disabledBorderColor = Color(0x33E2BE78),
+        errorBorderColor = MaterialTheme.colorScheme.error,
+        // Transparent so the label cut-out in the outline shows the glass behind; the tint is drawn
+        // by ctiFieldBackground() where a field has no floating label (chat input).
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        errorContainerColor = Color.Transparent,
         focusedLabelColor = c.accentOnSurface,
         unfocusedLabelColor = c.inkMute,
         focusedLeadingIconColor = c.accentOnSurface,
@@ -48,6 +54,10 @@ fun ctiFieldColors() = CtiTheme.colors.let { c ->
         unfocusedSuffixColor = c.inkMute
     )
 }
+
+/** Soft white wash behind outlined fields (frosted-glass tint). */
+fun Modifier.ctiFieldBackground(shape: androidx.compose.ui.graphics.Shape = CtiShapes.field): Modifier =
+    this.background(Color(0x12FFFFFF), shape)
 
 /** Rounded outlined field with optional leading icon and unit suffix. */
 @Composable

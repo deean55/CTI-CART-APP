@@ -39,7 +39,6 @@ import com.example.cti_cart.ui.theme.CtiMotion
 import com.example.cti_cart.ui.theme.CtiShapes
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.LocalReducedMotion
-import com.example.cti_cart.ui.theme.White
 
 enum class CtiButtonStyle { Primary, Secondary, Tonal, Danger, Text }
 
@@ -47,7 +46,7 @@ enum class CtiButtonStyle { Primary, Secondary, Tonal, Danger, Text }
 @Composable
 fun accentBrush(): Brush {
     val c = CtiTheme.colors
-    return Brush.linearGradient(listOf(c.accent, c.accentLight))
+    return Brush.linearGradient(listOf(c.accentLight, c.accent, c.accentDeep))
 }
 
 @Composable
@@ -94,23 +93,20 @@ fun CtiButton(
 
     when (style) {
         CtiButtonStyle.Primary -> {
-            contentColor = White
-            if (enabled && !c.isDark) {
-                base = base.shadow(10.dp, shape, ambientColor = c.accent.copy(alpha = 0.35f), spotColor = c.accent.copy(alpha = 0.35f))
-            }
-            base = base.clip(shape).background(accentBrush())
+            contentColor = c.onAccent
+            base = base.clip(shape).background(accentBrush()).goldBorder(shape, 1.dp, hero = true)
         }
         CtiButtonStyle.Secondary -> {
             contentColor = c.accentOnSurface
-            base = base.clip(shape).background(c.surface).border(1.5.dp, c.hairline, shape)
+            base = base.glassSurface(shape = shape)
         }
         CtiButtonStyle.Tonal -> {
             contentColor = c.accentOnSurface
-            base = base.clip(shape).background(c.accent.copy(alpha = if (c.isDark) 0.22f else 0.10f))
+            base = base.clip(shape).background(c.accent.copy(alpha = 0.18f)).border(1.dp, c.hairline, shape)
         }
         CtiButtonStyle.Danger -> {
             contentColor = c.status.rejected.content
-            base = base.clip(shape).background(c.status.rejected.container)
+            base = base.clip(shape).background(c.status.rejected.container).border(1.dp, c.status.rejected.content.copy(alpha = 0.45f), shape)
         }
         CtiButtonStyle.Text -> {
             contentColor = c.accentOnSurface
@@ -161,15 +157,17 @@ fun CtiButton(
     }
 }
 
-/** Round 40dp icon button on a raised surface. */
+private val iconButtonShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+
+/** Rounded-square 42dp icon button: translucent glass with a thin gold border and gold icon. */
 @Composable
 fun CtiIconButton(
     icon: ImageVector,
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = CtiTheme.colors.ink,
-    container: Color = CtiTheme.colors.surface,
+    tint: Color = CtiTheme.colors.accentOnSurface,
+    container: Color = CtiTheme.colors.surfaceTint,
     size: Dp = 42.dp,
     enabled: Boolean = true
 ) {
@@ -179,14 +177,9 @@ fun CtiIconButton(
         modifier = modifier
             .pressScale(interaction, 0.92f)
             .size(size)
-            .then(
-                if (!c.isDark && container == c.surface)
-                    Modifier.shadow(2.dp, CircleShape, ambientColor = c.shadow.copy(alpha = 0.10f), spotColor = c.shadow.copy(alpha = 0.10f))
-                else Modifier
-            )
-            .clip(CircleShape)
+            .clip(iconButtonShape)
             .background(container)
-            .then(if (c.isDark && container == c.surface) Modifier.border(1.dp, c.hairline, CircleShape) else Modifier)
+            .border(1.dp, Color(0x73E2BE78), iconButtonShape)
             .alpha(if (enabled) 1f else 0.4f)
             .clickable(
                 interactionSource = interaction,

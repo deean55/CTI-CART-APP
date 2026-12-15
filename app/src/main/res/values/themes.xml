@@ -1,7 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.CTICART" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Always dark: navy window, transparent system bars with light icons. -->
+    <style name="Theme.CTICART" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/cti_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:colorAccent">@color/cti_gold</item>
+    </style>
+
+    <!-- Platform date-picker dialogs (RFQ required-by date, certificate expiry). -->
+    <style name="Theme.CTICART.DatePicker" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/cti_gold</item>
+        <item name="android:colorBackground">@color/cti_sheet</item>
+        <item name="android:textColorPrimary">#FFF4F1EA</item>
+        <item name="android:textColorSecondary">#FFD2CBBD</item>
+        <item name="android:windowBackground">@color/cti_sheet</item>
     </style>
 </resources>

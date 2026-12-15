@@ -26,8 +26,11 @@ import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.data.model.Quote
 import com.example.cti_cart.data.model.RFQ
 import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiIconButton
 import com.example.cti_cart.ui.designsystem.GradientCard
+import com.example.cti_cart.ui.designsystem.GlassDropdownMenu
+import com.example.cti_cart.ui.designsystem.goldBorder
 import com.example.cti_cart.ui.designsystem.IconBadge
 import com.example.cti_cart.ui.designsystem.KpiTile
 import com.example.cti_cart.ui.designsystem.RoleBadge
@@ -37,8 +40,6 @@ import com.example.cti_cart.ui.designsystem.accentBrush
 import com.example.cti_cart.ui.designsystem.enterAnimation
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
-import com.example.cti_cart.ui.theme.ThemeMode
-import com.example.cti_cart.ui.theme.ThemePrefs
 import com.example.cti_cart.ui.theme.White
 import com.google.firebase.firestore.ListenerRegistration
 import java.util.Calendar
@@ -62,7 +63,7 @@ private fun initials(name: String): String =
 
 /**
  * Dashboard header: avatar + greeting + user name, Switch role, and a menu with
- * the System / Light / Dark theme choice and Logout.
+ * the Logout menu.
  */
 @Composable
 fun DashboardHeader(
@@ -108,12 +109,13 @@ fun DashboardHeader(
                 Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(accentBrush()),
+                    .background(accentBrush())
+                    .goldBorder(CircleShape, 1.5.dp, hero = true),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     if (userName == "Loading...") "" else initials(userName),
-                    color = White,
+                    color = c.onAccent,
                     style = MaterialTheme.typography.titleSmall
                 )
             }
@@ -137,34 +139,10 @@ fun DashboardHeader(
             }
             Box {
                 CtiIconButton(Icons.Filled.MoreVert, "Menu", onClick = { menuOpen = true })
-                DropdownMenu(
+                GlassDropdownMenu(
                     expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    containerColor = c.surface
+                    onDismissRequest = { menuOpen = false }
                 ) {
-                    Text(
-                        "Theme",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = c.inkMute,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
-                    ThemeMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = { Text(mode.label, style = MaterialTheme.typography.bodyLarge) },
-                            leadingIcon = {
-                                RadioButton(
-                                    selected = ThemePrefs.mode == mode,
-                                    onClick = null,
-                                    colors = RadioButtonDefaults.colors(selectedColor = c.accentOnSurface)
-                                )
-                            },
-                            onClick = {
-                                ThemePrefs.set(context, mode)
-                                menuOpen = false
-                            }
-                        )
-                    }
-                    HorizontalDivider(color = c.hairline)
                     DropdownMenuItem(
                         text = { Text("Log out", style = MaterialTheme.typography.bodyLarge) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
@@ -196,15 +174,14 @@ fun DashboardTile(
     if (highlighted) {
         GradientCard(
             modifier = modifier.height(132.dp),
-            brush = accentBrush(),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
             contentPadding = 16.dp,
             onClick = onClick
         ) {
-            IconBadge(icon, White, container = White.copy(alpha = 0.22f))
+            IconBadge(icon, c.onAccent, container = c.accent)
             Spacer(Modifier.weight(1f))
-            Text(title, style = MaterialTheme.typography.titleSmall, color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
         CtiCard(modifier = modifier.height(132.dp), onClick = onClick) {
@@ -226,7 +203,7 @@ private fun ActionBanner(title: String, subtitle: String, icon: ImageVector, onC
     val c = CtiTheme.colors
     CtiCard(
         modifier = Modifier.fillMaxWidth(),
-        color = c.accent.copy(alpha = if (c.isDark) 0.16f else 0.09f).compositeOverSurface(c.surface),
+        color = c.accent.copy(alpha = 0.14f),
         onClick = onClick,
         contentPadding = 14.dp
     ) {
@@ -234,7 +211,7 @@ private fun ActionBanner(title: String, subtitle: String, icon: ImageVector, onC
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(c.accent),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, null, tint = White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -244,14 +221,6 @@ private fun ActionBanner(title: String, subtitle: String, icon: ImageVector, onC
         }
     }
 }
-
-private fun androidx.compose.ui.graphics.Color.compositeOverSurface(surface: androidx.compose.ui.graphics.Color) =
-    androidx.compose.ui.graphics.Color(
-        red = red * alpha + surface.red * (1 - alpha),
-        green = green * alpha + surface.green * (1 - alpha),
-        blue = blue * alpha + surface.blue * (1 - alpha),
-        alpha = 1f
-    )
 
 // -------------------- SUPPLIER DASHBOARD --------------------
 
@@ -287,7 +256,7 @@ private fun SupplierDashboardContent(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
     ) {
@@ -445,7 +414,7 @@ private fun BuyerDashboardContent(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
     ) {
@@ -489,20 +458,20 @@ private fun BuyerDashboardContent(navController: NavController) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Need a part made?", style = MaterialTheme.typography.titleLarge, color = White)
+                    Text("Need a part made?", style = MaterialTheme.typography.titleLarge, color = c.ink)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Post a drawing and get quotes from machine shops near you.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = White.copy(alpha = 0.85f)
+                        color = c.inkDim
                     )
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(White),
+                    Modifier.size(52.dp).clip(CircleShape).background(accentBrush()),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Add, "Post new job", tint = c.accent, modifier = Modifier.size(28.dp))
+                    Icon(Icons.Filled.Add, "Post new job", tint = c.onAccent, modifier = Modifier.size(28.dp))
                 }
             }
         }

@@ -41,49 +41,40 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.glassScreen
+import com.example.cti_cart.ui.designsystem.GlassTokens
+import com.example.cti_cart.ui.designsystem.goldBorder
 import com.example.cti_cart.ui.designsystem.CtiIconButton
 import com.example.cti_cart.ui.designsystem.LineArt
 import com.example.cti_cart.ui.designsystem.LineArtImage
 import com.example.cti_cart.ui.designsystem.Wordmark
 import com.example.cti_cart.ui.designsystem.enterAnimation
-import com.example.cti_cart.ui.theme.CobaltMist
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.NumberText
-import com.example.cti_cart.ui.theme.White
 
-/** Cobalt gradient hero with glow, used on onboarding, welcome and auth headers. */
+/** Gold-washed glass hero with a gold edge, used on onboarding, welcome and auth headers. */
 @Composable
-fun CobaltHero(
+fun GlassHero(
     modifier: Modifier = Modifier,
     bottomRadius: Dp = 40.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val c = CtiTheme.colors
+    val shape = RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(bottomStart = bottomRadius, bottomEnd = bottomRadius))
-            .drawBehind {
-                drawRect(c.brandDeep)
-                val r = size.maxDimension * 0.9f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(c.brandLight, c.brand, c.brandDeep),
-                        center = Offset.Zero,
-                        radius = r
-                    ),
-                    radius = r,
-                    center = Offset.Zero
-                )
-            }
+            .clip(shape)
+            .background(GlassTokens.HeroFill, shape)
+            .goldBorder(shape, 1.2.dp, hero = true)
     ) {
         content()
     }
 }
 
-/** Line art drawn in white/mist on the cobalt hero. */
+/** Line art drawn in cream with gold accents on the glass hero. */
 @Composable
 fun HeroArt(art: LineArt, modifier: Modifier = Modifier, animate: Boolean = true) {
-    LineArtImage(art, modifier, stroke = White, accent = CobaltMist, strokeWidthDp = 1.8f, animate = animate)
+    val c = CtiTheme.colors
+    LineArtImage(art, modifier, stroke = c.ink, accent = c.accent, strokeWidthDp = 1.8f, animate = animate)
 }
 
 /**
@@ -102,12 +93,12 @@ fun AuthScaffold(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .verticalScroll(rememberScrollState())
             .imePadding()
             .navigationBarsPadding()
     ) {
-        CobaltHero(Modifier.fillMaxWidth()) {
+        GlassHero(Modifier.fillMaxWidth()) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -118,16 +109,16 @@ fun AuthScaffold(
                     if (onBack != null) {
                         CtiIconButton(
                             Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack,
-                            tint = White, container = White.copy(alpha = 0.16f)
+                            tint = c.accentOnSurface
                         )
                         Spacer(Modifier.width(12.dp))
                     }
-                    Wordmark(White, size = MaterialTheme.typography.titleSmall.fontSize)
+                    Wordmark(c.ink, size = MaterialTheme.typography.titleSmall.fontSize)
                 }
                 Spacer(Modifier.height(28.dp))
-                Text(title, style = MaterialTheme.typography.headlineMedium, color = White)
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = c.ink)
                 Spacer(Modifier.height(6.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = White.copy(alpha = 0.82f))
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.inkDim)
             }
         }
         CtiCard(

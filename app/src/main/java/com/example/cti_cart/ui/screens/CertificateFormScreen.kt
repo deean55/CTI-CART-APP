@@ -57,6 +57,7 @@ import com.example.cti_cart.model.Certificate
 import com.example.cti_cart.ui.components.ImageSourceSheet
 import com.example.cti_cart.ui.components.createCameraImageUri
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiTextField
@@ -148,6 +149,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
         val cal = Calendar.getInstance().apply { expiryMillis?.let { timeInMillis = it } }
         DatePickerDialog(
             context,
+            com.example.cti_cart.R.style.Theme_CTICART_DatePicker,
             { _, y, m, d ->
                 expiryMillis = Calendar.getInstance().apply {
                     clear(); set(y, m, d)
@@ -191,7 +193,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
         CtiTopBar(
             title = if (isEdit) "Edit Certificate" else "Add Certificate",
@@ -268,7 +270,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(c.background)
+                .glassScreen()
                 .imePadding()
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp)
@@ -343,7 +345,7 @@ private fun ExpiryField(expiryMillis: Long?, onPick: () -> Unit, onClear: () -> 
             .fillMaxWidth()
             .height(58.dp)
             .clip(CtiShapes.field)
-            .background(c.surface)
+            .background(c.surfaceTint)
             .border(1.dp, c.hairline, CtiShapes.field)
             .clickable(role = Role.Button, onClick = onPick)
             .padding(start = 16.dp, end = 8.dp),

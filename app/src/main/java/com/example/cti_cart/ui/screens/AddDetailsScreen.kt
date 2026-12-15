@@ -1,5 +1,6 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.ui.designsystem.GlassBottomSheet
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -46,6 +47,7 @@ import coil.compose.AsyncImage
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.model.CompanyDetails
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiTextField
 import com.example.cti_cart.ui.designsystem.CtiTopBar
@@ -243,7 +245,7 @@ private fun AddDetailsContent(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .imePadding()
             .navigationBarsPadding()
     ) {
@@ -517,13 +519,7 @@ private fun ImageSourceSheet(
     onGallery: () -> Unit
 ) {
     val c = CtiTheme.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        contentColor = c.ink,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = c.hairline) }
-    ) {
+    GlassBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

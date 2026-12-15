@@ -195,7 +195,11 @@ fun HMCForm(
                 onCheckedChange = onBAxisChange,
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = c.accent,
-                    checkedThumbColor = androidx.compose.ui.graphics.Color.White
+                    checkedThumbColor = c.onAccent,
+                    checkedBorderColor = c.accent,
+                    uncheckedTrackColor = c.surfaceTint,
+                    uncheckedThumbColor = c.inkDim,
+                    uncheckedBorderColor = c.hairline
                 )
             )
         }

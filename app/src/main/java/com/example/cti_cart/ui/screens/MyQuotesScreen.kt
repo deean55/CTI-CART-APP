@@ -16,6 +16,7 @@ import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.data.model.Quote
 import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiFilterChip
 import com.example.cti_cart.ui.designsystem.CtiTopBar
 import com.example.cti_cart.ui.designsystem.EmptyState
@@ -65,7 +66,7 @@ private fun MyQuotesContent(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
         CtiTopBar(
             title = "My Quotes",

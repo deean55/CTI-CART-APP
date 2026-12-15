@@ -76,6 +76,7 @@ import com.example.cti_cart.data.FileKind
 import com.example.cti_cart.data.FileViewerRepository
 import com.example.cti_cart.data.LoadedFile
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiIconButton
@@ -171,7 +172,7 @@ fun ViewerLayout(
 ) {
     val c = CtiTheme.colors
     val ready = loaded != null
-    Column(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().glassScreen()) {
         CtiTopBar(
             title = title,
             subtitle = loaded?.let {
@@ -416,12 +417,13 @@ private fun PdfPagesContent(doc: PdfDoc) {
         if (doc.pageCount > 0) {
             Surface(
                 shape = CtiShapes.pill,
-                color = c.ink.copy(alpha = 0.82f),
+                color = c.surface.copy(alpha = 0.92f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, com.example.cti_cart.ui.designsystem.GlassTokens.GoldBorderBrush),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
             ) {
                 Text(
                     "$current / ${doc.pageCount}",
-                    color = c.background,
+                    color = c.accentOnSurface,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )

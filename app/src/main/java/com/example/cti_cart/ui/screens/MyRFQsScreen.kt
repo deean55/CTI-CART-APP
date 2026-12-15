@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiIconButton
 import com.example.cti_cart.ui.designsystem.CtiTopBar
@@ -57,7 +58,7 @@ private fun MyRFQsContent(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
 
         CtiTopBar(
@@ -68,7 +69,7 @@ private fun MyRFQsContent(navController: NavController) {
                 CtiIconButton(
                     Icons.Filled.Add, "Post new job",
                     onClick = { navController.navigate("post_job") },
-                    tint = White,
+                    tint = c.onAccent,
                     container = c.accent
                 )
             }

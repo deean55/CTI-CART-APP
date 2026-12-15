@@ -36,6 +36,7 @@ import com.example.cti_cart.ui.components.MachineListCard
 import com.example.cti_cart.ui.components.MachineUi
 import com.example.cti_cart.ui.theme.CtiShapes
 import com.example.cti_cart.ui.designsystem.CtiTopBar
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.enterAnimation
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
@@ -93,7 +94,7 @@ fun ViewMachinesLayout(
     Box(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             CtiTopBar(
@@ -144,18 +145,14 @@ private fun AddMachinePill(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .height(40.dp)
-            .then(
-                if (!c.isDark) Modifier.shadow(8.dp, CtiShapes.pill, ambientColor = c.accent.copy(alpha = 0.3f), spotColor = c.accent.copy(alpha = 0.3f))
-                else Modifier
-            )
             .clip(CtiShapes.pill)
-            .background(c.accent)
+            .background(com.example.cti_cart.ui.designsystem.accentBrush())
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(Icons.Filled.Add, contentDescription = null, tint = White, modifier = Modifier.size(18.dp))
-        Text("Add", color = White, style = MaterialTheme.typography.labelLarge)
+        Icon(Icons.Filled.Add, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(18.dp))
+        Text("Add", color = c.onAccent, style = MaterialTheme.typography.labelLarge)
     }
 }

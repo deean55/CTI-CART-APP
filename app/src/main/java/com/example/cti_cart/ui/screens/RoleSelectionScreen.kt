@@ -21,6 +21,7 @@ import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.model.User
 import com.example.cti_cart.ui.designsystem.CtiCard
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.LineArt
 import com.example.cti_cart.ui.designsystem.LineArtImage
 import com.example.cti_cart.ui.designsystem.LineArts
@@ -39,7 +40,7 @@ fun RoleSelectionScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .navigationBarsPadding()

@@ -32,6 +32,7 @@ import coil.compose.AsyncImage
 import com.example.cti_cart.ui.components.ImageSourceSheet
 import com.example.cti_cart.ui.components.createCameraImageUri
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiTextField
 import com.example.cti_cart.ui.designsystem.CtiTopBar
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -415,7 +417,7 @@ private fun AddMachineContent(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .glassScreen()
     ) {
             CtiTopBar(
                 title = if (isEditMode) "Edit Machine" else "Add Machine",
@@ -593,7 +595,7 @@ private fun AddMachineContent(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(c.background)
+                    .background(com.example.cti_cart.ui.designsystem.GlassTokens.SheetFill)
                     .imePadding()
                     .navigationBarsPadding()
                     .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp)
@@ -746,8 +748,8 @@ private fun MachineTypeChip(
     onClick: () -> Unit
 ) {
     val c = CtiTheme.colors
-    val bg = if (selected) c.accent else c.surface
-    val fg = if (selected) White else c.inkDim
+    val bg = if (selected) c.accent else Color(0x12FFFFFF)
+    val fg = if (selected) c.onAccent else c.inkDim
     Row(
         modifier = Modifier
             .height(40.dp)
@@ -762,8 +764,8 @@ private fun MachineTypeChip(
         if (selected) Icon(Icons.Filled.Check, null, tint = fg, modifier = Modifier.size(16.dp))
         Text(label, color = fg, style = MaterialTheme.typography.labelMedium)
         if (comingSoon) {
-            val tagBg = if (selected) White.copy(alpha = 0.22f) else c.status.pending.container
-            val tagFg = if (selected) White else c.status.pending.content
+            val tagBg = if (selected) c.onAccent.copy(alpha = 0.18f) else c.status.pending.container
+            val tagFg = if (selected) c.onAccent else c.status.pending.content
             Text(
                 "Soon",
                 color = tagFg,
@@ -820,7 +822,7 @@ private fun MachinePhotoPicker(
             if (newUri != null) {
                 Text(
                     "New photo",
-                    color = White,
+                    color = c.onAccent,
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier
                         .align(Alignment.TopStart)

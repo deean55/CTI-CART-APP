@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.ui.designsystem.CtiButton
+import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.CtiCard
 import com.example.cti_cart.ui.designsystem.CtiIconButton
@@ -55,6 +56,7 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -334,6 +336,7 @@ private fun MapPickerContent(navController: NavController) {
                 GoogleMap(
                     modifier = modifier,
                     cameraPositionState = cameraPositionState,
+                    properties = MapProperties(mapStyleOptions = MapStyleOptions(DARK_GOLD_MAP_STYLE)),
                     onMapClick = { latLng -> selectPoint(latLng, animate = false) }
                 ) {
                     if (hasSelection) {
@@ -348,6 +351,25 @@ private fun MapPickerContent(navController: NavController) {
         }
     )
 }
+
+/** Dark navy map with muted gold roads, to match the dark glass + gold theme. */
+private const val DARK_GOLD_MAP_STYLE = """[
+ {"elementType":"geometry","stylers":[{"color":"#0e1424"}]},
+ {"elementType":"labels.text.fill","stylers":[{"color":"#b9b2a2"}]},
+ {"elementType":"labels.text.stroke","stylers":[{"color":"#0e1424"}]},
+ {"featureType":"administrative","elementType":"geometry","stylers":[{"color":"#3a3320"}]},
+ {"featureType":"poi","elementType":"geometry","stylers":[{"color":"#151b2c"}]},
+ {"featureType":"poi","elementType":"labels.text.fill","stylers":[{"color":"#8d8776"}]},
+ {"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#10241f"}]},
+ {"featureType":"road","elementType":"geometry","stylers":[{"color":"#2a2f3d"}]},
+ {"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#1a1f2c"}]},
+ {"featureType":"road.arterial","elementType":"geometry","stylers":[{"color":"#3b3a36"}]},
+ {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#7a6335"}]},
+ {"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#e3be78"}]},
+ {"featureType":"transit","elementType":"geometry","stylers":[{"color":"#151b2c"}]},
+ {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0a2230"}]},
+ {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#4f7f93"}]}
+]"""
 
 // -------------------- LAYOUT --------------------
 
@@ -370,7 +392,7 @@ fun MapPickerLayout(
     val c = CtiTheme.colors
     val coordinates = formatCoordinates(markerPosition)
 
-    Column(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().glassScreen()) {
         CtiTopBar(title = "Pick location", subtitle = "Tap the map or drag the pin", onBack = onBack)
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -390,6 +412,7 @@ fun MapPickerLayout(
                             shape = CtiShapes.pill,
                             color = c.surface,
                             shadowElevation = 6.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, com.example.cti_cart.ui.designsystem.GlassTokens.GoldBorderBrush),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -408,7 +431,8 @@ fun MapPickerLayout(
                             }
                         }
                     } else {
-                        Surface(shape = CtiShapes.pill, color = c.surface, shadowElevation = 6.dp) {
+                        Surface(shape = CtiShapes.pill, color = c.surface, shadowElevation = 6.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, com.example.cti_cart.ui.designsystem.GlassTokens.GoldBorderBrush)) {
                             Row(
                                 Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -422,7 +446,8 @@ fun MapPickerLayout(
                 }
 
                 AnimatedVisibility(visible = locating) {
-                    Surface(shape = CtiShapes.pill, color = c.surface, shadowElevation = 6.dp) {
+                    Surface(shape = CtiShapes.pill, color = c.surface, shadowElevation = 6.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, com.example.cti_cart.ui.designsystem.GlassTokens.GoldBorderBrush)) {
                         Row(
                             Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -549,7 +574,8 @@ private fun LocationIssueBanner(
             "Try again"
         )
     }
-    Surface(shape = RoundedCornerShape(20.dp), color = c.surface, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(20.dp), color = c.surface, shadowElevation = 6.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, com.example.cti_cart.ui.designsystem.GlassTokens.GoldBorderBrush), modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
             IconBadge(Icons.Filled.LocationOff, tone.content, size = 36.dp, container = tone.container)
             Spacer(Modifier.width(12.dp))

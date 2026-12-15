@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -66,6 +67,7 @@ fun StatusChip(status: String, modifier: Modifier = Modifier) {
             .height(26.dp)
             .clip(CtiShapes.pill)
             .background(v.tone.container)
+            .border(1.dp, v.tone.content.copy(alpha = 0.40f), CtiShapes.pill)
             .padding(horizontal = 10.dp)
             .semantics { contentDescription = "Status: ${v.label}" },
         verticalAlignment = Alignment.CenterVertically,
@@ -104,7 +106,7 @@ fun SpecChip(
     }
 }
 
-/** Pill filter chip; selected = ink fill. */
+/** Pill filter chip; selected = gold fill, otherwise glass with a gold hairline. */
 @Composable
 fun CtiFilterChip(
     label: String,
@@ -113,8 +115,8 @@ fun CtiFilterChip(
     modifier: Modifier = Modifier
 ) {
     val c = CtiTheme.colors
-    val bg by animateColorAsState(if (selected) c.ink else c.surface, label = "chipBg")
-    val fg by animateColorAsState(if (selected) c.background else c.inkDim, label = "chipFg")
+    val bg by animateColorAsState(if (selected) c.accent else Color(0x12FFFFFF), label = "chipBg")
+    val fg by animateColorAsState(if (selected) c.onAccent else c.inkDim, label = "chipFg")
     Box(
         modifier = modifier
             .height(38.dp)
@@ -129,17 +131,17 @@ fun CtiFilterChip(
     }
 }
 
-/** Role badge shown in the top bar: "Machine owner" (emerald) / "Job provider" (cobalt). */
+/** Role badge shown in the top bar: "Machine owner" / "Job provider" (gold on glass). */
 @Composable
 fun RoleBadge(supplier: Boolean, modifier: Modifier = Modifier) {
     val c = CtiTheme.colors
-    val accent = if (supplier) (if (c.isDark) com.example.cti_cart.ui.theme.EmeraldLight else com.example.cti_cart.ui.theme.EmeraldDeep)
-    else (if (c.isDark) com.example.cti_cart.ui.theme.CobaltSoft else com.example.cti_cart.ui.theme.Cobalt)
+    val accent = c.accentOnSurface
     Row(
         modifier = modifier
             .height(28.dp)
             .clip(CtiShapes.pill)
-            .background(accent.copy(alpha = if (c.isDark) 0.18f else 0.11f))
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.45f), CtiShapes.pill)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -160,13 +162,20 @@ fun IconBadge(
     tint: Color,
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 40.dp,
-    container: Color = tint.copy(alpha = if (CtiTheme.colors.isDark) 0.20f else 0.12f)
+    container: Color = Color.Unspecified
 ) {
+    val shape = CtiShapes.iconChip
     Box(
         modifier = modifier
             .size(size)
-            .clip(CtiShapes.iconChip)
-            .background(container),
+            .clip(shape)
+            .background(
+                if (container == Color.Unspecified)
+                    Brush.verticalGradient(listOf(tint.copy(alpha = 0.22f), tint.copy(alpha = 0.07f)))
+                else Brush.verticalGradient(listOf(container, container)),
+                shape
+            )
+            .border(1.dp, tint.copy(alpha = 0.38f), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.52f))
