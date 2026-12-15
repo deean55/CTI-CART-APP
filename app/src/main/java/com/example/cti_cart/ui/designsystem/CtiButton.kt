@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,12 +61,17 @@ fun heroBrush(): Brush {
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Float = 0.97f): Modifier {
     val pressed by interaction.collectIsPressedAsState()
     val reduced = LocalReducedMotion.current
-    val s by animateFloatAsState(
+    val s = animateFloatAsState(
         targetValue = if (pressed && !reduced) pressedScale else 1f,
         animationSpec = CtiMotion.pressSpring(),
         label = "pressScale"
     )
-    return this.scale(s)
+    // Read inside graphicsLayer so the spring only invalidates the draw phase (no recomposition).
+    return this.graphicsLayer {
+        val v = s.value
+        scaleX = v
+        scaleY = v
+    }
 }
 
 /**
@@ -81,13 +87,17 @@ fun CtiButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     height: Dp = 56.dp,
-    trailingIcon: ImageVector? = null
+    trailingIcon: ImageVector? = null,
+    shake: ShakeState? = null,
+    /** Looks disabled but stays tappable (used where the click handler shows validation feedback). */
+    dimmed: Boolean = false
 ) {
     val c = CtiTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val shape = CtiShapes.pill
     val contentColor: Color
     var base = modifier
+        .shakeOnError(shake, shape)
         .pressScale(interaction)
         .height(height)
 
@@ -116,7 +126,7 @@ fun CtiButton(
 
     Box(
         modifier = base
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled && !dimmed) 1f else 0.45f)
             .clickable(
                 interactionSource = interaction,
                 indication = androidx.compose.material3.ripple(color = contentColor),

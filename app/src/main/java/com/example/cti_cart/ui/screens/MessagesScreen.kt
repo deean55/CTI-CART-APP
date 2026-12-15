@@ -45,6 +45,8 @@ import com.example.cti_cart.ui.designsystem.CtiTopBar
 import com.example.cti_cart.ui.designsystem.EmptyState
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
 import java.text.SimpleDateFormat
@@ -155,14 +157,17 @@ fun MessagesLayout(
                 title = "No conversations yet",
                 message = "When a shop shows interest in a job — or you do — your chat will appear here."
             )
-            else -> LazyColumn(
+            else -> {
+                val seen = rememberRevealSet()
+                LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding()
             ) {
                 itemsIndexed(chats, key = { _, it -> it.id }) { index, chat ->
-                    ChatRow(chat, myUid, now, Modifier.enterAnimation(index)) { onOpen(chat) }
+                    ChatRow(chat, myUid, now, Modifier.revealOnce(seen, chat.id, index)) { onOpen(chat) }
                 }
+            }
             }
         }
     }

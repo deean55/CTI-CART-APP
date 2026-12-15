@@ -1,5 +1,8 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.ui.designsystem.rememberShakeState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import android.Manifest
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -60,6 +63,11 @@ fun RegisterScreen(navController: NavController) {
     var location by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var registering by rememberSaveable { mutableStateOf(false) }
+    val registerShake = rememberShakeState()
+    var flashName by remember { mutableIntStateOf(0) }
+    var flashPhone by remember { mutableIntStateOf(0) }
+    var flashEmail by remember { mutableIntStateOf(0) }
+    var flashPassword by remember { mutableIntStateOf(0) }
     var latitude by rememberSaveable { mutableStateOf(0.0) }
     var longitude by rememberSaveable { mutableStateOf(0.0) }
 
@@ -111,18 +119,20 @@ fun RegisterScreen(navController: NavController) {
         }
     ) {
 
-        CtiTextField(name, { name = it }, label = "Full name", leadingIcon = Icons.Default.Person, modifier = Modifier.fillMaxWidth())
+        CtiTextField(name, { name = it }, label = "Full name", leadingIcon = Icons.Default.Person, modifier = Modifier.fillMaxWidth(), flashKey = flashName)
 
         CtiTextField(
             phone, { phone = it }, label = "Phone", leadingIcon = Icons.Default.Phone,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            flashKey = flashPhone
         )
 
         CtiTextField(
             email, { email = it }, label = "Email", leadingIcon = Icons.Default.Email,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            flashKey = flashEmail
         )
 
         CtiPasswordField(
@@ -130,6 +140,7 @@ fun RegisterScreen(navController: NavController) {
             { password = it },
             label = "Password",
             leadingIcon = Icons.Default.Lock,
+            flashKey = flashPassword,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -209,10 +220,18 @@ fun RegisterScreen(navController: NavController) {
         CtiButton(
             text = "Create account",
             loading = registering,
+            shake = registerShake,
             onClick = {
 
                 if (name.isBlank() || phone.isBlank() || email.isBlank() || password.isBlank()) {
                     println("Please fill all fields")
+                    registerShake.shake()
+                    when {
+                        name.isBlank() -> flashName++
+                        phone.isBlank() -> flashPhone++
+                        email.isBlank() -> flashEmail++
+                        else -> flashPassword++
+                    }
                     return@CtiButton
                 }
 

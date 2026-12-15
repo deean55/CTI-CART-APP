@@ -37,16 +37,18 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val shine = if (onClick != null) rememberShine() else null
     Column(
         modifier = modifier
-            .then(if (onClick != null) Modifier.pressScale(interaction, 0.98f) else Modifier)
+            .then(if (onClick != null) Modifier.pressScale(interaction, 0.97f) else Modifier)
             .ctiSurface(shape, color)
+            .goldShine(shine)
             .then(
                 if (onClick != null) Modifier.clickable(
                     interactionSource = interaction,
                     indication = androidx.compose.material3.ripple(),
                     role = Role.Button,
-                    onClick = onClick
+                    onClick = { shine?.play(); onClick() }
                 ) else Modifier
             )
             .padding(contentPadding)
@@ -80,16 +82,18 @@ fun GradientCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val shine = if (onClick != null) rememberShine() else null
     Column(
         modifier = modifier
-            .then(if (onClick != null) Modifier.pressScale(interaction, 0.98f) else Modifier)
+            .then(if (onClick != null) Modifier.pressScale(interaction, 0.97f) else Modifier)
             .glassSurface(shape = shape, hero = true)
+            .goldShine(shine)
             .then(
                 if (onClick != null) Modifier.clickable(
                     interactionSource = interaction,
                     indication = androidx.compose.material3.ripple(),
                     role = Role.Button,
-                    onClick = onClick
+                    onClick = { shine?.play(); onClick() }
                 ) else Modifier
             )
             .padding(contentPadding)

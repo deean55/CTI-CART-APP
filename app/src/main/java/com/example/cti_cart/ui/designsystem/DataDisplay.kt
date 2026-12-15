@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.designsystem
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -44,11 +46,14 @@ fun KpiTile(
     onClick: (() -> Unit)? = null
 ) {
     val reduced = LocalReducedMotion.current
-    val anim = remember { Animatable(0f) }
+    // Count up from 0 on first load only; coming back to the dashboard (restored state) shows the value straight away.
+    var counted by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val anim = remember { Animatable(if (counted) (value ?: 0).toFloat() else 0f) }
     LaunchedEffect(value) {
         if (value == null) return@LaunchedEffect
-        if (reduced) anim.snapTo(value.toFloat())
-        else anim.animateTo(value.toFloat(), tween(700, easing = FastOutSlowInEasing))
+        if (reduced || (counted && anim.value == 0f)) anim.snapTo(value.toFloat())
+        else anim.animateTo(value.toFloat(), tween(800, easing = FastOutSlowInEasing))
+        counted = true
     }
     CtiCard(modifier = modifier, onClick = onClick, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), contentPadding = 14.dp) {
         IconBadge(icon, tint, size = 34.dp)

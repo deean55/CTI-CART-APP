@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.data.ChatRepository
+import com.example.cti_cart.ui.designsystem.UnreadBadge
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -168,6 +170,7 @@ fun DashboardTile(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     soon: Boolean = false,
+    badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
     val c = CtiTheme.colors
@@ -189,6 +192,7 @@ fun DashboardTile(
                 IconBadge(icon, if (soon) c.inkMute else c.accentOnSurface)
                 Spacer(Modifier.weight(1f))
                 if (soon) SpecChip("Soon")
+                UnreadBadge(badgeCount)
             }
             Spacer(Modifier.weight(1f))
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -248,6 +252,8 @@ private fun SupplierDashboardContent(navController: NavController) {
         )
         onDispose { listener?.remove() }
     }
+
+    val unreadChats by rememberUnreadChats(asSupplier = true)
 
     val pending = myQuotes?.count { it.status.equals("Pending", true) }
     val accepted = myQuotes?.count { it.status.equals("Accepted", true) }
@@ -342,7 +348,8 @@ private fun SupplierDashboardContent(navController: NavController) {
                 ) { navController.navigate("orders/supplier") }
                 DashboardTile(
                     "Messages", "Chats with buyers", Icons.Filled.Chat,
-                    Modifier.weight(1f).enterAnimation(8)
+                    Modifier.weight(1f).enterAnimation(8),
+                    badgeCount = unreadChats
                 ) { navController.navigate("messages/supplier") }
             }
 
@@ -405,6 +412,7 @@ private fun BuyerDashboardContent(navController: NavController) {
     }
     val c = CtiTheme.colors
     var myRfqs by remember { mutableStateOf<List<RFQ>?>(null) }
+    val unreadChats by rememberUnreadChats(asSupplier = false)
 
     // Read-only counts for the KPI strip (same query My RFQs uses).
     LaunchedEffect(Unit) {
@@ -500,9 +508,23 @@ private fun BuyerDashboardContent(navController: NavController) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 DashboardTile("Browse suppliers", "Shops near you", Icons.Filled.Storefront, Modifier.weight(1f).enterAnimation(8), soon = true) { comingSoon("Browse Suppliers") }
-                DashboardTile("Messages", "Chats with shops", Icons.Filled.Chat, Modifier.weight(1f).enterAnimation(9)) { navController.navigate("messages/buyer") }
+                DashboardTile("Messages", "Chats with shops", Icons.Filled.Chat, Modifier.weight(1f).enterAnimation(9), badgeCount = unreadChats) { navController.navigate("messages/buyer") }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
     }
+}
+
+/**
+ * Live unread-chat count for the Messages tile badge: a single snapshot listener on the user's
+ * chats (see [ChatRepository.listenUnreadCount]); removed when the dashboard leaves composition.
+ */
+@Composable
+fun rememberUnreadChats(asSupplier: Boolean): State<Int> {
+    val count = remember { mutableIntStateOf(0) }
+    DisposableEffect(asSupplier) {
+        val reg = ChatRepository.listenUnreadCount(asSupplier) { count.intValue = it }
+        onDispose { reg?.remove() }
+    }
+    return count
 }

@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +54,9 @@ data class MachineUi(
     val hourlyRate: String,
     val utilization: String,
     val status: String,
-    val specs: List<String>
+    val specs: List<String>,
+    /** Every photo on the document (imageUrl first, then images[]), de-duplicated. */
+    val imageUrls: List<String> = emptyList()
 )
 
 private fun Map<String, Any>.str(key: String): String = when (val v = this[key]) {
@@ -120,7 +124,9 @@ fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): Machin
         hourlyRate = machine.str("hourlyRate"),
         utilization = machine.num("utilization"),
         status = machine.str("status"),
-        specs = specs
+        specs = specs,
+        imageUrls = (listOfNotNull((machine["imageUrl"] as? String)?.takeIf { it.isNotBlank() }) +
+            ((machine["images"] as? List<*>)?.filterIsInstance<String>()?.filter { it.isNotBlank() } ?: emptyList())).distinct()
     )
 }
 
@@ -151,6 +157,76 @@ fun MachinePhoto(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+    }
+}
+
+/**
+ * Swipeable photo carousel: scale + parallax per page and gold page-indicator dots.
+ * Falls back to the plain [MachinePhoto] when there is at most one photo.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun MachinePhotoPager(
+    imageUrls: List<String>,
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(18.dp)
+) {
+    if (imageUrls.size <= 1) {
+        MachinePhoto(imageUrls.firstOrNull(), modifier, shape)
+        return
+    }
+    val c = CtiTheme.colors
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState { imageUrls.size }
+    Box(modifier.clip(shape).background(c.surfaceTint)) {
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1
+        ) { page ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // distance of this page from the settled page, -1..1
+                        val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                        val a = kotlin.math.abs(offset).coerceIn(0f, 1f)
+                        val s = 1f - 0.08f * a
+                        scaleX = s; scaleY = s
+                        alpha = 1f - 0.35f * a
+                    }
+            ) {
+                AsyncImage(
+                    model = imageUrls[page],
+                    contentDescription = "Machine photo ${page + 1} of ${imageUrls.size}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            // parallax: the photo drifts slower than the page
+                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                            translationX = offset * size.width * 0.25f
+                            val s = 1.18f
+                            scaleX = s; scaleY = s
+                        }
+                )
+            }
+        }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            repeat(imageUrls.size) { i ->
+                val selected = pagerState.currentPage == i
+                val w by androidx.compose.animation.core.animateDpAsState(if (selected) 14.dp else 5.dp, label = "dotW")
+                Box(
+                    Modifier
+                        .height(5.dp)
+                        .width(w)
+                        .clip(CircleShape)
+                        .background(if (selected) c.accent else c.accent.copy(alpha = 0.35f))
+                )
+            }
         }
     }
 }
@@ -199,8 +275,8 @@ fun MachineListCard(
     val c = CtiTheme.colors
     CtiCard(modifier = modifier.fillMaxWidth(), contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.Top) {
-            MachinePhoto(
-                imageUrl = machine.imageUrl,
+            MachinePhotoPager(
+                imageUrls = machine.imageUrls.ifEmpty { listOfNotNull(machine.imageUrl) },
                 modifier = Modifier.size(width = 108.dp, height = 124.dp)
             )
             Spacer(Modifier.width(14.dp))

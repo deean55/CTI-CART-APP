@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,9 @@ import com.example.cti_cart.ui.designsystem.QuoteJourney
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.StatusChip
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.SuccessMoment
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
 
@@ -66,6 +70,7 @@ private fun QuotesForRFQContent(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf("") }
     val c = CtiTheme.colors
+    var showSuccess by remember { mutableStateOf(false) }
 
     fun loadQuotes() {
         isLoading = true
@@ -87,6 +92,7 @@ private fun QuotesForRFQContent(
         loadQuotes()
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -110,7 +116,9 @@ private fun QuotesForRFQContent(
                 title = "No quotes received yet.",
                 message = "Machine shops near you will send prices here. We'll list them as they arrive."
             )
-            else -> LazyColumn(
+            else -> {
+                val seen = rememberRevealSet()
+                LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                 modifier = Modifier
@@ -120,12 +128,20 @@ private fun QuotesForRFQContent(
                 itemsIndexed(quotes, key = { _, it -> it.id }) { index, quote ->
                     QuoteCard(
                         quote = quote,
-                        modifier = Modifier.enterAnimation(index),
+                        modifier = Modifier.revealOnce(seen, quote.id, index),
+                        onAccepted = { showSuccess = true },
                         onStatusChanged = { loadQuotes() }
                     )
                 }
             }
+            }
         }
+    }
+    SuccessMoment(
+        visible = showSuccess,
+        title = "Quote accepted",
+        onFinished = { showSuccess = false }
+    )
     }
 }
 
@@ -133,6 +149,7 @@ private fun QuotesForRFQContent(
 private fun QuoteCard(
     quote: Quote,
     modifier: Modifier = Modifier,
+    onAccepted: () -> Unit = {},
     onStatusChanged: () -> Unit
 ) {
     var isUpdating by remember(quote.id, quote.status) { mutableStateOf(false) }
@@ -144,6 +161,7 @@ private fun QuoteCard(
         actionError = ""
         val onSuccess = {
             isUpdating = false
+            if (status == "Accepted") onAccepted()
             onStatusChanged()
         }
         val onFailure = { e: Exception ->

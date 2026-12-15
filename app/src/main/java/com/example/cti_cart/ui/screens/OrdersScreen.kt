@@ -1,5 +1,6 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +69,8 @@ import com.example.cti_cart.ui.designsystem.EmptyState
 import com.example.cti_cart.ui.designsystem.InfoRow
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.ChipTone
 import com.example.cti_cart.ui.theme.CtiShapes
 import com.example.cti_cart.ui.theme.CtiTheme
@@ -238,13 +243,16 @@ fun OrdersLayout(
                 message = if (supplier) "Orders appear here once a buyer accepts one of your quotes."
                 else "When you accept a quote, the order shows up here so you can track it."
             )
-            else -> LazyColumn(
+            else -> {
+                val seen = rememberRevealSet()
+                LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding()
             ) {
                 itemsIndexed(shown, key = { _, it -> it.id }) { index, order ->
-                    OrderCard(order, supplier, Modifier.enterAnimation(index)) { onOpen(order) }
+                    OrderCard(order, supplier, Modifier.revealOnce(seen, order.id, index)) { onOpen(order) }
+                }
                 }
             }
         }
@@ -465,33 +473,147 @@ fun OrderDetailLayout(
     }
 }
 
+/**
+ * Vertical stage timeline. On first open the rows reveal in sequence, the connector line draws down
+ * to the current stage and each completed dot fills as the line reaches it; the current stage then
+ * pulses gently. When the order advances, the line draws on to the new stage. All animated values
+ * are read in the draw/graphics-layer phase, so nothing recomposes per frame.
+ */
 @Composable
 private fun StageTimeline(order: Order) {
     val c = CtiTheme.colors
-    val reached = OrderStage.all.indexOf(order.stage)
+    val reduced = com.example.cti_cart.ui.theme.LocalReducedMotion.current
+    val count = OrderStage.all.size
+    val reached = OrderStage.all.indexOf(order.stage).coerceAtLeast(0)
+    val delivered = order.stage == OrderStage.DELIVERED
+
+    // reveal: 0..count, row i is visible when reveal >= i + 1.  line: 0..reached, how far the connector has been drawn.
+    val reveal = remember { androidx.compose.animation.core.Animatable(if (reduced) count.toFloat() else 0f) }
+    val line = remember { androidx.compose.animation.core.Animatable(if (reduced) reached.toFloat() else 0f) }
+    var firstRun by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        if (!reduced) reveal.animateTo(
+            count.toFloat(),
+            androidx.compose.animation.core.tween(count * 140, easing = androidx.compose.animation.core.LinearEasing)
+        )
+    }
+    LaunchedEffect(reached) {
+        if (reduced) { line.snapTo(reached.toFloat()); return@LaunchedEffect }
+        if (firstRun) { kotlinx.coroutines.delay(260); firstRun = false }
+        val steps = kotlin.math.abs(reached - line.value).coerceAtLeast(0.5f)
+        line.animateTo(
+            reached.toFloat(),
+            androidx.compose.animation.core.tween((steps * 420).toInt(), easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        )
+    }
+    val pulse = if (reduced) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "stagePulse").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "stagePulseValue"
+    )
+
     Column {
         OrderStage.all.forEachIndexed { i, stage ->
-            val done = i < reached || order.stage == OrderStage.DELIVERED && i == reached
+            val done = i < reached || delivered && i == reached
             val current = i == reached && !done
             val at = order.enteredAt(stage) ?: if (stage == OrderStage.CONFIRMED && order.createdAt > 0L) order.createdAt else null
             val last = i == OrderStage.all.lastIndex
-            val lineColor = if (i < reached) c.accent else c.hairline
-            Row(Modifier.fillMaxWidth().height(if (last) 44.dp else 62.dp)) {
+            // 0..1: has the connector arrived at this dot yet (dot fills during the last 30% of the approach)
+            val arrival: () -> Float = {
+                if (i == 0) 1f else ((line.value - (i - 1)) - 0.7f).div(0.3f).coerceIn(0f, 1f)
+            }
+            val rowVisible: () -> Float = { (reveal.value - i).coerceIn(0f, 1f) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(if (last) 44.dp else 62.dp)
+                    .graphicsLayer {
+                        val p = rowVisible()
+                        alpha = p
+                        translationY = (1f - p) * 14.dp.toPx()
+                    }
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(28.dp)) {
                     Box(
                         Modifier
                             .size(26.dp)
+                            .graphicsLayer {
+                                // gentle breathing on the current stage once the line has arrived
+                                if (current && pulse != null) {
+                                    val s = 1f + 0.12f * pulse.value * arrival()
+                                    scaleX = s; scaleY = s
+                                }
+                            }
                             .clip(CircleShape)
-                            .background(if (done) c.accent else if (current) c.surfaceTint else c.surface)
-                            .border(2.dp, if (done || current) c.accent else c.hairline, CircleShape),
+                            .drawBehind {
+                                val a = arrival()
+                                if (done) drawCircle(c.accent.copy(alpha = a))
+                                else if (current) drawCircle(c.surfaceTint)
+                                else drawCircle(c.surface)
+                            }
+                            .drawBehind {
+                                val a = arrival()
+                                val ring = when {
+                                    done -> androidx.compose.ui.graphics.lerp(c.hairline, c.accent, a)
+                                    current -> c.accent.copy(alpha = 0.35f + 0.65f * a)
+                                    else -> c.hairline
+                                }
+                                drawCircle(ring, radius = size.minDimension / 2f - 1.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         when {
-                            done -> Icon(Icons.Filled.Check, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
-                            current -> Box(Modifier.size(10.dp).clip(CircleShape).background(c.accent))
+                            done -> Icon(
+                                Icons.Filled.Check, null, tint = c.onAccent,
+                                modifier = Modifier.size(16.dp).graphicsLayer {
+                                    val a = arrival()
+                                    alpha = a
+                                    scaleX = 0.4f + 0.6f * a; scaleY = 0.4f + 0.6f * a
+                                }
+                            )
+                            current -> Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .graphicsLayer {
+                                        val a = arrival()
+                                        alpha = a
+                                        scaleX = a; scaleY = a
+                                    }
+                                    .clip(CircleShape)
+                                    .background(c.accent)
+                            )
+                        }
+                        // soft halo ring that expands from the current stage
+                        if (current && pulse != null) {
+                            Box(
+                                Modifier
+                                    .size(26.dp)
+                                    .graphicsLayer {
+                                        val p = pulse.value
+                                        val s = 1f + 0.55f * p
+                                        scaleX = s; scaleY = s
+                                        alpha = (1f - p) * 0.45f * arrival()
+                                    }
+                                    .border(2.dp, c.accent, CircleShape)
+                            )
                         }
                     }
-                    if (!last) Box(Modifier.width(2.dp).weight(1f).background(lineColor))
+                    if (!last) {
+                        Box(
+                            Modifier
+                                .width(2.dp)
+                                .weight(1f)
+                                .drawBehind {
+                                    drawRect(c.hairline)
+                                    val p = (line.value - i).coerceIn(0f, 1f)
+                                    if (p > 0f) drawRect(c.accent, size = androidx.compose.ui.geometry.Size(size.width, size.height * p))
+                                }
+                        )
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {

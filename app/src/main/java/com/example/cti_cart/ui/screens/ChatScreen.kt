@@ -1,5 +1,6 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
 import com.example.cti_cart.ui.designsystem.ctiFieldBackground
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,6 +65,7 @@ fun ChatScreen(chatId: String, onBack: (() -> Unit)? = null) {
     var chat by remember { mutableStateOf<ChatSummary?>(null) }
     var chatLoaded by remember { mutableStateOf(false) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var historyLoaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var myName by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
@@ -72,7 +74,7 @@ fun ChatScreen(chatId: String, onBack: (() -> Unit)? = null) {
         val chatReg = ChatRepository.listenChat(chatId) { chat = it; chatLoaded = true }
         val msgReg = ChatRepository.listenMessages(
             chatId,
-            onChange = { messages = it; error = null },
+            onChange = { messages = it; error = null; historyLoaded = true },
             onError = { error = it.message ?: "Couldn't load this conversation." }
         )
         ChatRepository.loadMyName { myName = it }
@@ -89,6 +91,7 @@ fun ChatScreen(chatId: String, onBack: (() -> Unit)? = null) {
             title = chat?.otherName(me) ?: if (chatLoaded) "Chat" else "",
             subtitle = chat?.partName?.takeIf { it.isNotBlank() },
             messages = messages,
+            historyLoaded = historyLoaded,
             myUid = me,
             input = input,
             onInputChange = { input = it },
@@ -116,10 +119,14 @@ fun ChatLayout(
     onInputChange: (String) -> Unit,
     error: String?,
     onBack: (() -> Unit)?,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    /** False until the first snapshot has arrived; messages in that snapshot never pop in. */
+    historyLoaded: Boolean = true
 ) {
     val c = CtiTheme.colors
     val listState = rememberLazyListState()
+    val popTracker = remember { PopTracker() }
+    if (historyLoaded && popTracker.baseline == null) popTracker.baseline = messages.map { it.id }.toHashSet()
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
@@ -168,7 +175,8 @@ fun ChatLayout(
                 itemsIndexed(messages, key = { i, m -> m.id.ifBlank { "$i" } }) { index, m ->
                     val mine = m.senderId == myUid
                     val sameSenderAsPrev = messages.getOrNull(index - 1)?.senderId == m.senderId
-                    Bubble(m, mine, topGap = if (index > 0 && !sameSenderAsPrev) 8 else 0)
+                    val popIn = remember(m.id) { popTracker.shouldPop(m.id) }
+                    Bubble(m, mine, topGap = if (index > 0 && !sameSenderAsPrev) 8 else 0, popIn = popIn)
                 }
             }
         }
@@ -177,16 +185,41 @@ fun ChatLayout(
     }
 }
 
+/** Remembers which messages were already there when the chat opened, so only later ones pop in (once). */
+private class PopTracker {
+    var baseline: Set<String>? = null
+    private val played = HashSet<String>()
+    fun shouldPop(id: String): Boolean {
+        val b = baseline ?: return false
+        return id !in b && played.add(id)
+    }
+}
+
 @Composable
-private fun Bubble(m: ChatMessage, mine: Boolean, topGap: Int) {
+private fun Bubble(m: ChatMessage, mine: Boolean, topGap: Int, popIn: Boolean = false) {
     val c = CtiTheme.colors
+    val reduced = com.example.cti_cart.ui.theme.LocalReducedMotion.current
+    val pop = remember { androidx.compose.animation.core.Animatable(if (popIn && !reduced) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (popIn && !reduced) pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
+    }
     val shape = RoundedCornerShape(
         topStart = 18.dp, topEnd = 18.dp,
         bottomStart = if (mine) 18.dp else 4.dp,
         bottomEnd = if (mine) 4.dp else 18.dp
     )
     Row(
-        Modifier.fillMaxWidth().padding(top = topGap.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(top = topGap.dp)
+            .graphicsLayer {
+                // new messages scale up from 0.9 and fade in, growing out of the sender's side
+                val p = pop.value
+                val s = 0.9f + 0.1f * p
+                scaleX = s; scaleY = s
+                alpha = p.coerceIn(0f, 1f)
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (mine) 1f else 0f, 1f)
+            },
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         Column(

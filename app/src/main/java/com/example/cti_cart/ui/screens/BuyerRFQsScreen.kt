@@ -22,6 +22,8 @@ import com.example.cti_cart.ui.designsystem.EmptyState
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.StatusChip
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
 import java.util.Locale
@@ -253,6 +255,7 @@ private fun BuyerRFQsContent(navController: NavController) {
 
             else -> {
 
+                val seen = rememberRevealSet()
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
@@ -273,7 +276,7 @@ private fun BuyerRFQsContent(navController: NavController) {
                         CtiCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .enterAnimation(index)
+                                .revealOnce(seen, rfq.id.ifBlank { index.toString() }, index)
                         ) {
 
                             Row {

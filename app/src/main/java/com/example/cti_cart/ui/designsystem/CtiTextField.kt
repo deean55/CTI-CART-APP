@@ -77,12 +77,13 @@ fun CtiTextField(
     readOnly: Boolean = false,
     enabled: Boolean = true,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    flashKey: Int = 0
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.errorFlash(flashKey),
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
         leadingIcon = leadingIcon?.let { { Icon(it, contentDescription = null) } },
@@ -109,7 +110,8 @@ fun CtiPasswordField(
     onValueChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    flashKey: Int = 0
 ) {
     var visible by remember { mutableStateOf(false) }
     CtiTextField(
@@ -117,6 +119,7 @@ fun CtiPasswordField(
         onValueChange = onValueChange,
         label = label,
         modifier = modifier,
+        flashKey = flashKey,
         leadingIcon = leadingIcon,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),

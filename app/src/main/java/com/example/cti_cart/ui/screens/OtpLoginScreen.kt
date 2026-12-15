@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.ui.designsystem.rememberShakeState
+import androidx.compose.runtime.mutableIntStateOf
 import android.app.Activity
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
@@ -29,6 +31,9 @@ import java.util.concurrent.TimeUnit
 fun OtpLoginScreen(navController: NavController) {
 
     var phone by remember { mutableStateOf("") }
+    val sendShake = rememberShakeState()
+    val verifyShake = rememberShakeState()
+    var flashPhone by remember { mutableIntStateOf(0) }
     var otp by remember { mutableStateOf("") }
 
     var verificationId by remember { mutableStateOf<String?>(null) }
@@ -96,6 +101,8 @@ fun OtpLoginScreen(navController: NavController) {
                 "Enter a valid 10-digit Indian phone number",
                 Toast.LENGTH_SHORT
             ).show()
+            sendShake.shake()
+            flashPhone++
             return
         }
 
@@ -214,6 +221,7 @@ fun OtpLoginScreen(navController: NavController) {
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Phone
             ),
+            flashKey = flashPhone,
             enabled = !isSendingOtp && !isOtpSent
         )
 
@@ -227,6 +235,7 @@ fun OtpLoginScreen(navController: NavController) {
                 sendOtp()
             },
             modifier = Modifier.fillMaxWidth(),
+            shake = sendShake,
             style = if (isOtpSent) CtiButtonStyle.Tonal else CtiButtonStyle.Primary,
             enabled = !isSendingOtp && !isOtpSent
         )
@@ -257,6 +266,7 @@ fun OtpLoginScreen(navController: NavController) {
                  */
                 CtiButton(
                     text = "Verify OTP",
+                    shake = verifyShake,
                     loading = isVerifyingOtp,
                 onClick = {
 
@@ -267,6 +277,7 @@ fun OtpLoginScreen(navController: NavController) {
                             "Enter the 6-digit OTP",
                             Toast.LENGTH_SHORT
                         ).show()
+                        verifyShake.shake()
 
                         return@CtiButton
                     }

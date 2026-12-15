@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
+import com.example.cti_cart.ui.designsystem.errorFlash
 import android.app.DatePickerDialog
 import android.net.Uri
 import android.widget.Toast
@@ -164,9 +166,17 @@ private fun CertificateFormContent(navController: NavController, certId: String?
     val hasFile = newFileUri != null || !existing?.fileUrl.isNullOrBlank()
     val fileError = if (!hasFile) "Add the certificate file (photo or PDF)" else null
 
+    val saveShake = com.example.cti_cart.ui.designsystem.rememberShakeState()
+    var flashName by remember { mutableIntStateOf(0) }
+    var flashFile by remember { mutableIntStateOf(0) }
+
     fun save() {
         showValidation = true
-        if (nameError != null || fileError != null) return
+        if (nameError != null || fileError != null) {
+            saveShake.shake()
+            if (nameError != null) flashName++ else flashFile++
+            return
+        }
         isSaving = true
         saveError = ""
         FirebaseRepository.saveCertificate(
@@ -220,6 +230,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
                     placeholder = "e.g. ISO 9001",
                     isError = showValidation && nameError != null,
                     supportingText = if (showValidation) nameError else null,
+                    flashKey = flashName,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(10.dp))
@@ -241,6 +252,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
             CtiCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                 SectionTitle("Certificate file", Icons.Filled.UploadFile)
                 Spacer(Modifier.height(16.dp))
+                Box(Modifier.errorFlash(flashFile, com.example.cti_cart.ui.theme.CtiShapes.card)) {
                 CertificateFilePicker(
                     newUri = newFileUri,
                     newIsPdf = newFileIsPdf,
@@ -248,6 +260,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
                     isError = showValidation && fileError != null,
                     onClick = { showSheet = true }
                 )
+                }
                 if (showValidation && fileError != null) {
                     Spacer(Modifier.height(6.dp))
                     Text(fileError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -284,6 +297,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
                 onClick = { save() },
                 enabled = !isSaving && !isDeleting && !loadingExisting,
                 loading = isSaving || loadingExisting,
+                shake = saveShake,
                 modifier = Modifier.fillMaxWidth()
             )
         }

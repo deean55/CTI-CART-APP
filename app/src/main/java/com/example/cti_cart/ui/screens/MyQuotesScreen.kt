@@ -25,6 +25,8 @@ import com.example.cti_cart.ui.designsystem.QuoteJourney
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.StatusChip
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
 import com.google.firebase.firestore.ListenerRegistration
@@ -109,14 +111,17 @@ private fun MyQuotesContent(navController: NavController) {
                 title = "No $filter quotes",
                 message = "Quotes with this status will show up here."
             )
-            else -> LazyColumn(
+            else -> {
+                val seen = rememberRevealSet()
+                LazyColumn(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.navigationBarsPadding()
             ) {
                 itemsIndexed(shown, key = { _, it -> it.id }) { index, quote ->
-                    MyQuoteCard(quote, Modifier.enterAnimation(index))
+                    MyQuoteCard(quote, Modifier.revealOnce(seen, quote.id, index))
                 }
+            }
             }
         }
     }

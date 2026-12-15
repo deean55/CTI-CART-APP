@@ -31,6 +31,8 @@ import com.example.cti_cart.ui.designsystem.EmptyState
 import com.example.cti_cart.ui.designsystem.LineArts
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
 import com.example.cti_cart.ui.theme.White
@@ -91,6 +93,7 @@ private fun MyRFQsContent(navController: NavController) {
             }
 
             else -> {
+                val seen = rememberRevealSet()
                 LazyColumn(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -100,7 +103,7 @@ private fun MyRFQsContent(navController: NavController) {
                         RFQCard(
                             rfq = rfq,
                             navController = navController,
-                            modifier = Modifier.enterAnimation(index),
+                            modifier = Modifier.revealOnce(seen, rfq.id.ifBlank { index.toString() }, index),
                             onDelete = {
                                 FirebaseRepository.getMyRFQs {
                                     rfqList = it

@@ -1,5 +1,6 @@
 package com.example.cti_cart.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,6 +68,9 @@ private fun NewQuoteContent(
 
     var quantity by remember { mutableStateOf("") }
     var unitPrice by remember { mutableStateOf("") }
+    val sendShake = com.example.cti_cart.ui.designsystem.rememberShakeState()
+    var flashQty by remember { mutableIntStateOf(0) }
+    var flashPrice by remember { mutableIntStateOf(0) }
     var deliveryTime by remember { mutableStateOf("") }
     var validity by remember { mutableStateOf("") }
     var paymentTerms by remember { mutableStateOf("") }
@@ -186,6 +190,7 @@ private fun NewQuoteContent(
                             label = "Quantity",
                             suffix = "pcs",
                             modifier = Modifier.weight(1f),
+                            flashKey = flashQty,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
@@ -196,6 +201,7 @@ private fun NewQuoteContent(
                             label = "Unit price",
                             suffix = "₹/pc",
                             modifier = Modifier.weight(1f),
+                            flashKey = flashPrice,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                         )
@@ -274,12 +280,21 @@ private fun NewQuoteContent(
                     icon = Icons.AutoMirrored.Filled.Send,
                     loading = isSaving,
                     modifier = Modifier.weight(1.4f),
-                    enabled = !isSaving &&
-                            quantity.toDoubleOrNull() != null &&
+                    enabled = !isSaving,
+                    shake = sendShake,
+                    dimmed = !(quantity.toDoubleOrNull() != null &&
                             (quantity.toDoubleOrNull() ?: 0.0) > 0 &&
                             unitPrice.toDoubleOrNull() != null &&
-                            (unitPrice.toDoubleOrNull() ?: 0.0) >= 0,
+                            (unitPrice.toDoubleOrNull() ?: 0.0) >= 0),
                     onClick = {
+                        // Same rules as before (quantity > 0, price >= 0); now the tap gives feedback instead of being dead.
+                        val qtyOk = quantity.toDoubleOrNull() != null && (quantity.toDoubleOrNull() ?: 0.0) > 0
+                        val priceOk = unitPrice.toDoubleOrNull() != null && (unitPrice.toDoubleOrNull() ?: 0.0) >= 0
+                        if (!qtyOk || !priceOk) {
+                            sendShake.shake()
+                            if (!qtyOk) flashQty++ else flashPrice++
+                            return@CtiButton
+                        }
                         val supplierId =
                             FirebaseRepository.auth.currentUser?.uid ?: return@CtiButton
 

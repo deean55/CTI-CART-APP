@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.ui.designsystem.rememberShakeState
+import androidx.compose.runtime.mutableIntStateOf
 import com.example.cti_cart.ui.designsystem.GlassBottomSheet
 import android.content.Context
 import android.net.Uri
@@ -212,9 +214,17 @@ private fun AddDetailsContent(navController: NavController) {
     val nameErr = companyNameError(companyName)
     val contactErr = contactError(contact)
 
+    val saveShake = rememberShakeState()
+    var flashName by remember { mutableIntStateOf(0) }
+    var flashContact by remember { mutableIntStateOf(0) }
+
     fun save() {
         showValidation = true
-        if (nameErr != null || contactErr != null) return
+        if (nameErr != null || contactErr != null) {
+            saveShake.shake()
+            if (nameErr != null) flashName++ else flashContact++
+            return
+        }
         isSaving = true
         saveError = ""
         FirebaseRepository.saveCompanyDetails(
@@ -282,6 +292,7 @@ private fun AddDetailsContent(navController: NavController) {
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isSaving,
                     isError = showValidation && nameErr != null,
+                    flashKey = flashName,
                     supportingText = if (showValidation) nameErr else null
                 )
                 Spacer(Modifier.height(12.dp))
@@ -295,6 +306,7 @@ private fun AddDetailsContent(navController: NavController) {
                     enabled = !isSaving,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     isError = showValidation && contactErr != null,
+                    flashKey = flashContact,
                     supportingText = if (showValidation) contactErr else null
                 )
             }
@@ -393,6 +405,7 @@ private fun AddDetailsContent(navController: NavController) {
                 icon = Icons.Filled.Save,
                 loading = isSaving,
                 enabled = !isSaving,
+                shake = saveShake,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { save() }
             )

@@ -137,6 +137,21 @@ object ChatRepository {
         }
     }
 
+    /**
+     * Live count of unread chats for the dashboard badge: ONE snapshot listener on the chats where
+     * I'm the supplier (or the buyer). Uses the same rule as the Messages list dots
+     * ([ChatSummary.unread]); no extra lookups. Rules only allow queries on buyerId/supplierId.
+     */
+    fun listenUnreadCount(asSupplier: Boolean, onChange: (Int) -> Unit): ListenerRegistration? {
+        val me = uid ?: return null
+        return db.collection("chats")
+            .whereEqualTo(if (asSupplier) "supplierId" else "buyerId", me)
+            .addSnapshotListener { snap, e ->
+                if (e != null || snap == null) return@addSnapshotListener
+                onChange(snap.documents.count { summaryFrom(it).unread(me) })
+            }
+    }
+
     fun listenChat(chatId: String, onChange: (ChatSummary?) -> Unit): ListenerRegistration =
         db.collection("chats").document(chatId).addSnapshotListener { doc, _ ->
             onChange(if (doc != null && doc.exists()) summaryFrom(doc) else null)

@@ -1,4 +1,7 @@
 package com.example.cti_cart.ui.screens
+import com.example.cti_cart.ui.designsystem.errorFlash
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.Box
 import com.example.cti_cart.ui.machineforms.HMCForm
 import com.example.cti_cart.ui.machineforms.TurningCentreForm
 
@@ -228,6 +231,13 @@ private fun AddMachineContent(
     }
 
     var saveError by remember { mutableStateOf("") }
+    // Validation feedback (shake the Save button + highlight the first problem field)
+    val saveShake = com.example.cti_cart.ui.designsystem.rememberShakeState()
+    var flashName by remember { mutableIntStateOf(0) }
+    var flashRate by remember { mutableIntStateOf(0) }
+    var flashUtil by remember { mutableIntStateOf(0) }
+    var flashType by remember { mutableIntStateOf(0) }
+    var flashPhoto by remember { mutableIntStateOf(0) }
 
     val submit: () -> Unit = submit@{
 
@@ -235,6 +245,12 @@ private fun AddMachineContent(
 
                 if (machineName.isBlank() || hourlyRate.isBlank() || utilization.isBlank()) {
                     Toast.makeText(context, "Fill all fields", Toast.LENGTH_SHORT).show()
+                    saveShake.shake()
+                    when {
+                        machineName.isBlank() -> flashName++
+                        hourlyRate.isBlank() -> flashRate++
+                        else -> flashUtil++
+                    }
                     return@submit
                 }
                 //SUBMIT without selecting a machine type checking
@@ -245,6 +261,8 @@ private fun AddMachineContent(
                         "Please select a Machine Type",
                         Toast.LENGTH_SHORT
                     ).show()
+                    saveShake.shake()
+                    flashType++
                     return@submit
                 }
 
@@ -359,6 +377,8 @@ private fun AddMachineContent(
                     if (imageUri == null) {
                         Toast.makeText(context, "Select an image", Toast.LENGTH_SHORT).show()
                         isLoading = false
+                        saveShake.shake()
+                        flashPhoto++
                         return@submit
                     }
 
@@ -442,12 +462,14 @@ private fun AddMachineContent(
                     onValueChange = { machineName = it },
                     label = "Machine Name",
                     placeholder = "e.g. HAAS VF-2SS",
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    flashKey = flashName
                 )
                 Spacer(Modifier.height(16.dp))
                 Text("Machine Type", style = MaterialTheme.typography.labelMedium, color = c.inkDim)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
+                    modifier = Modifier.errorFlash(flashType),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -464,11 +486,13 @@ private fun AddMachineContent(
 
             // -------- PHOTO --------
             FormSectionCard("Photo", Icons.Filled.PhotoCamera) {
-                MachinePhotoPicker(
-                    newUri = imageUri,
-                    existingUrl = existingImageUrl,
-                    onClick = { showImageSheet = true }
-                )
+                Box(Modifier.errorFlash(flashPhoto, com.example.cti_cart.ui.theme.CtiShapes.card)) {
+                    MachinePhotoPicker(
+                        newUri = imageUri,
+                        existingUrl = existingImageUrl,
+                        onClick = { showImageSheet = true }
+                    )
+                }
             }
 
             // -------- SPECS --------
@@ -563,7 +587,8 @@ private fun AddMachineContent(
                         label = "Hourly Rate",
                         suffix = "₹/hr",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        flashKey = flashRate
                     )
                     CtiTextField(
                         value = utilization,
@@ -571,7 +596,8 @@ private fun AddMachineContent(
                         label = "Utilization",
                         suffix = "%",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        flashKey = flashUtil
                     )
                 }
             }
@@ -609,6 +635,7 @@ private fun AddMachineContent(
                     onClick = submit,
                     enabled = !isLoading,
                     loading = isLoading,
+                    shake = saveShake,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

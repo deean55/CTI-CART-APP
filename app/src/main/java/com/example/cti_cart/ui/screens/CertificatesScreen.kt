@@ -66,6 +66,8 @@ import com.example.cti_cart.ui.designsystem.IconBadge
 import com.example.cti_cart.ui.designsystem.LineArts
 import com.example.cti_cart.ui.designsystem.SkeletonList
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiShapes
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
@@ -226,7 +228,9 @@ fun CertificatesLayout(
                 onAction = onAdd
             )
 
-            else -> LazyColumn(
+            else -> {
+                val seen = rememberRevealSet()
+                LazyColumn(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.navigationBarsPadding()
@@ -244,11 +248,12 @@ fun CertificatesLayout(
                 itemsIndexed(state.certificates, key = { _, it -> it.id }) { index, cert ->
                     CertificateCard(
                         cert = cert,
-                        modifier = Modifier.enterAnimation(index),
+                        modifier = Modifier.revealOnce(seen, cert.id, index),
                         onClick = { if (cert.fileUrl.isNotBlank()) onOpen(cert) else onEdit(cert) },
                         onEdit = { onEdit(cert) }
                     )
                 }
+            }
             }
         }
     }

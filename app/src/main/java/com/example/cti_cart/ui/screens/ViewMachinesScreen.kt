@@ -38,6 +38,8 @@ import com.example.cti_cart.ui.theme.CtiShapes
 import com.example.cti_cart.ui.designsystem.CtiTopBar
 import com.example.cti_cart.ui.designsystem.glassScreen
 import com.example.cti_cart.ui.designsystem.enterAnimation
+import com.example.cti_cart.ui.designsystem.revealOnce
+import com.example.cti_cart.ui.designsystem.rememberRevealSet
 import com.example.cti_cart.ui.theme.CtiTheme
 import com.example.cti_cart.ui.theme.RoleTheme
 
@@ -109,6 +111,7 @@ fun ViewMachinesLayout(
             )
 
             if (!state.isLoading && state.error == null && state.machines.isNotEmpty()) {
+                val seen = rememberRevealSet()
                 LazyColumn(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -117,7 +120,7 @@ fun ViewMachinesLayout(
                     itemsIndexed(state.machines, key = { i, m -> m.id.ifEmpty { "m$i" } }) { index, m ->
                         MachineListCard(
                             machine = m,
-                            modifier = Modifier.enterAnimation(index),
+                            modifier = Modifier.revealOnce(seen, m.id.ifEmpty { "m$index" }, index),
                             onEdit = { onEdit(m) },
                             onDelete = { onDelete(m) }
                         )

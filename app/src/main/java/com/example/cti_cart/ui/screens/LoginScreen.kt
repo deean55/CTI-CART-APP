@@ -1,5 +1,7 @@
 package com.example.cti_cart.ui.screens
 
+import com.example.cti_cart.ui.designsystem.rememberShakeState
+import androidx.compose.runtime.mutableIntStateOf
 import android.app.Activity
 import android.util.Log
 import android.widget.Toast
@@ -37,6 +39,9 @@ fun LoginScreen(navController: NavController) {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    val loginShake = rememberShakeState()
+    var flashEmail by remember { mutableIntStateOf(0) }
+    var flashPassword by remember { mutableIntStateOf(0) }
 
     val context = LocalContext.current
 
@@ -110,7 +115,8 @@ fun LoginScreen(navController: NavController) {
             label = "Email",
             leadingIcon = Icons.Filled.Email,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            flashKey = flashEmail
         )
 
         CtiPasswordField(
@@ -118,6 +124,7 @@ fun LoginScreen(navController: NavController) {
             onValueChange = { password = it },
             label = "Password",
             leadingIcon = Icons.Filled.Lock,
+            flashKey = flashPassword,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -131,6 +138,8 @@ fun LoginScreen(navController: NavController) {
                         "Enter email and password",
                         Toast.LENGTH_SHORT
                     ).show()
+                    loginShake.shake()
+                    if (email.isBlank()) flashEmail++ else flashPassword++
                     return@CtiButton
                 }
 
@@ -152,6 +161,7 @@ fun LoginScreen(navController: NavController) {
                         }
                     }
             },
+            shake = loginShake,
             modifier = Modifier.fillMaxWidth()
         )
 
