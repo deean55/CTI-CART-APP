@@ -217,7 +217,7 @@ private fun CertificateFormContent(navController: NavController, certId: String?
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 6.dp, bottom = 24.dp),
+                .padding(top = 6.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             CtiCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {

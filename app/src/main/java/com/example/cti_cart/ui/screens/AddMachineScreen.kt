@@ -11,7 +11,6 @@ import com.example.cti_cart.ui.machineforms.GearMachineForm
 import com.example.cti_cart.ui.machineforms.PressMachineForm
 import com.google.firebase.firestore.DocumentSnapshot
 
-import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -462,7 +461,6 @@ private fun AddMachineContent(
                             chuckSize = chuckSize,
                             spindleBore = spindleBore,
                             spindleSpeed = spindleSpeed,
-                            context = context,
                             extraSpecs = extraSpecs(),
                             onFailure = { failSave(it.message ?: genericError, newlyUploaded) }
                         ) {
@@ -571,7 +569,7 @@ private fun AddMachineContent(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 6.dp, bottom = 24.dp),
+                .padding(top = 6.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
@@ -938,7 +936,6 @@ fun updateMachine(
     imageUrls: List<String>,
     /** Type-specific specs for the newer machine types (see [machineExtraSpecs]). */
     extraSpecs: Map<String, Any> = emptyMap(),
-    context: Context,
     onFailure: (Exception) -> Unit = {},
     onDone: () -> Unit
 
@@ -986,7 +983,6 @@ fun updateMachine(
         .document(machineId)
         .update(data)
         .addOnSuccessListener {
-            Toast.makeText(context, "Updated", Toast.LENGTH_SHORT).show()
             onDone()
         }
         .addOnFailureListener {

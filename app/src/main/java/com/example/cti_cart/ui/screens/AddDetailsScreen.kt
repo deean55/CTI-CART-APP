@@ -274,7 +274,8 @@ private fun AddDetailsContent(navController: NavController) {
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (loadError.isNotEmpty()) ErrorBanner(loadError)

@@ -557,7 +557,8 @@ object FirebaseRepository {
                     "images" to imageUrls,
                     "imageUrls" to imageUrls,
 
-                    "createdAt" to System.currentTimeMillis()
+                    "createdAt" to System.currentTimeMillis(),
+                    "status" to "available"
                 )
                 machineData.putAll(extraSpecs)
 

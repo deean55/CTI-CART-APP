@@ -90,6 +90,33 @@ private fun Map<String, Any>.num(key: String): String {
     return if (d == 0.0) "" else if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
 }
 
+/**
+ * Availability label for a machine card. Reads the status field, falling back to the older
+ * availability / available fields (text or boolean). Machines saved without any
+ * availability field (the current Add Machine flow never wrote one) count as Available,
+ * so a machine is only shown as busy / unavailable when it is explicitly marked so.
+ */
+internal fun machineAvailability(machine: Map<String, Any>): String {
+    for (key in listOf("status", "availability", "available")) {
+        when (val v = machine[key]) {
+            null -> continue
+            is Boolean -> return if (v) "Available" else "Unavailable"
+            else -> {
+                val s = v.toString().trim()
+                if (s.isEmpty()) continue
+                return when (s.lowercase()) {
+                    "available", "true", "yes", "free", "idle" -> "Available"
+                    "unavailable", "false", "no" -> "Unavailable"
+                    "busy", "in use", "in_use" -> "Busy"
+                    "maintenance" -> "Maintenance"
+                    else -> s.replaceFirstChar { it.uppercase() }
+                }
+            }
+        }
+    }
+    return "Available"
+}
+
 fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): MachineUi {
     val type = machine.str("machineType")
     val t = type.trim().lowercase()
@@ -210,7 +237,7 @@ fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): Machin
         imageUrl = image,
         hourlyRate = machine.str("hourlyRate"),
         utilization = machine.num("utilization"),
-        status = machine.str("status"),
+        status = machineAvailability(machine),
         specs = specs,
         imageUrls = photos
     )
@@ -336,7 +363,7 @@ fun MachinePhotoPager(
     }
 }
 
-/** Availability badge: only shown when the machine document has a status. */
+/** Availability badge (Available in teal; busy / unavailable / maintenance in amber). */
 @Composable
 fun MachineStatusBadge(status: String, modifier: Modifier = Modifier) {
     if (status.isBlank()) return
