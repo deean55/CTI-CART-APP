@@ -4,6 +4,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Box
 import com.example.cti_cart.ui.machineforms.HMCForm
 import com.example.cti_cart.ui.machineforms.TurningCentreForm
+import com.example.cti_cart.ui.machineforms.VTLForm
+import com.example.cti_cart.ui.machineforms.DoubleColumnVMCForm
+import com.example.cti_cart.ui.machineforms.TurnmillForm
+import com.example.cti_cart.ui.machineforms.GearMachineForm
+import com.example.cti_cart.ui.machineforms.PressMachineForm
+import com.google.firebase.firestore.DocumentSnapshot
 
 import android.content.Context
 import android.net.Uri
@@ -96,6 +102,9 @@ private fun AddMachineContent(
         "CNC Turning Center",
         "VTL",
         "Double Column VMC",
+        "Turnmill",
+        "Gear Machines",
+        "Press Machines",
         "Horizontal Boring Machine"
     )
     //HMC Variables
@@ -117,6 +126,56 @@ private fun AddMachineContent(
     var spindleBore by remember { mutableStateOf("") }
 
     var spindleSpeed by remember { mutableStateOf("") }
+
+    // NEW MACHINE TYPES (VTL, Double Column VMC, Turnmill, Gear, Press)
+    // Shared: maxTableLoad (VTL, Double Column VMC)
+    var tableDiameter by remember { mutableStateOf("") }
+    var maxTurningHeight by remember { mutableStateOf("") }
+    var maxTableLoad by remember { mutableStateOf("") }
+    var liveTooling by remember { mutableStateOf(false) }
+    var columnDistance by remember { mutableStateOf("") }
+    var tableSize by remember { mutableStateOf("") }
+    var atcCapacity by remember { mutableStateOf("") }
+    var millingSpindleSpeed by remember { mutableStateOf("") }
+    var subSpindle by remember { mutableStateOf(false) }
+    var gearMachineType by remember { mutableStateOf("") }
+    var maxModule by remember { mutableStateOf("") }
+    var maxWorkpieceDiameter by remember { mutableStateOf("") }
+    var maxFaceWidth by remember { mutableStateOf("") }
+    var maxHelixAngle by remember { mutableStateOf("") }
+    var pressType by remember { mutableStateOf("") }
+    var pressCapacity by remember { mutableStateOf("") }
+    var strokeLength by remember { mutableStateOf("") }
+    var shutHeight by remember { mutableStateOf("") }
+    var bedSize by remember { mutableStateOf("") }
+    var strokesPerMinute by remember { mutableStateOf("") }
+
+    // Specs that belong to the selected machine type only (merged into the Firestore document).
+    val extraSpecs: () -> Map<String, Any> = {
+        machineExtraSpecs(
+            machineType = machineType,
+            tableDiameter = tableDiameter,
+            maxTurningHeight = maxTurningHeight,
+            maxTableLoad = maxTableLoad,
+            liveTooling = liveTooling,
+            columnDistance = columnDistance,
+            tableSize = tableSize,
+            atcCapacity = atcCapacity,
+            millingSpindleSpeed = millingSpindleSpeed,
+            subSpindle = subSpindle,
+            gearMachineType = gearMachineType,
+            maxModule = maxModule,
+            maxWorkpieceDiameter = maxWorkpieceDiameter,
+            maxFaceWidth = maxFaceWidth,
+            maxHelixAngle = maxHelixAngle,
+            pressType = pressType,
+            pressCapacity = pressCapacity,
+            strokeLength = strokeLength,
+            shutHeight = shutHeight,
+            bedSize = bedSize,
+            strokesPerMinute = strokesPerMinute
+        )
+    }
 
 // Travel Size
     var xTravel by remember { mutableStateOf("") }
@@ -183,6 +242,28 @@ private fun AddMachineContent(
 
                     spindleSpeed =
                         (it.getLong("spindleSpeed") ?: 0L).toString()
+
+                    // NEW MACHINE TYPES
+                    tableDiameter = it.specText("tableDiameter")
+                    maxTurningHeight = it.specText("maxTurningHeight")
+                    maxTableLoad = it.specText("maxTableLoad")
+                    liveTooling = it.getBoolean("liveTooling") ?: false
+                    columnDistance = it.specText("columnDistance")
+                    tableSize = it.specText("tableSize")
+                    atcCapacity = it.specText("atcCapacity")
+                    millingSpindleSpeed = it.specText("millingSpindleSpeed")
+                    subSpindle = it.getBoolean("subSpindle") ?: false
+                    gearMachineType = it.getString("gearMachineType") ?: ""
+                    maxModule = it.specText("maxModule")
+                    maxWorkpieceDiameter = it.specText("maxWorkpieceDiameter")
+                    maxFaceWidth = it.specText("maxFaceWidth")
+                    maxHelixAngle = it.specText("maxHelixAngle")
+                    pressType = it.getString("pressType") ?: ""
+                    pressCapacity = it.specText("pressCapacity")
+                    strokeLength = it.specText("strokeLength")
+                    shutHeight = it.specText("shutHeight")
+                    bedSize = it.specText("bedSize")
+                    strokesPerMinute = it.specText("strokesPerMinute")
 
                     existingImageUrl =
                         it.getString("imageUrl")
@@ -309,6 +390,7 @@ private fun AddMachineContent(
                                     spindleBore = spindleBore,
                                     spindleSpeed = spindleSpeed,
                                     context = context,
+                                    extraSpecs = extraSpecs(),
                                     onFailure = {
                                         isLoading = false
                                         saveError = it.message ?: "Couldn't save the machine. Please check your connection and try again."
@@ -361,6 +443,7 @@ private fun AddMachineContent(
                             spindleBore = spindleBore,
                             spindleSpeed = spindleSpeed,
                             context = context,
+                            extraSpecs = extraSpecs(),
                             onFailure = {
                                 isLoading = false
                                 saveError = it.message ?: "Couldn't save the machine. Please check your connection and try again."
@@ -409,6 +492,7 @@ private fun AddMachineContent(
                         chuckSize = chuckSize,
                         spindleBore = spindleBore,
                         spindleSpeed = spindleSpeed,
+                        extraSpecs = extraSpecs(),
 
                         imageUri = imageUri!!,
                         onSuccess = {
@@ -431,8 +515,11 @@ private fun AddMachineContent(
     // ---------------- UI ----------------
 
     val c = CtiTheme.colors
-    val comingSoonTypes = listOf("VTL", "Double Column VMC", "Horizontal Boring Machine")
-    val hasSpecs = machineType in listOf("VMC", "HMC", "CNC Turning Center")
+    val comingSoonTypes = listOf("Horizontal Boring Machine")
+    val hasSpecs = machineType in listOf(
+        "VMC", "HMC", "CNC Turning Center", "VTL", "Double Column VMC",
+        "Turnmill", "Gear Machines", "Press Machines"
+    )
 
     Column(
         Modifier
@@ -563,7 +650,120 @@ private fun AddMachineContent(
                         onSpindleSpeedChange = { spindleSpeed = it }
                     )
 
-                    "VTL", "Double Column VMC", "Horizontal Boring Machine" ->
+                    "VTL" -> VTLForm(
+                        xTravel = xTravel,
+                        onXTravelChange = { xTravel = it },
+                        zTravel = zTravel,
+                        onZTravelChange = { zTravel = it },
+                        spindleTaper = spindleTaper,
+                        onSpindleTaperChange = { spindleTaper = it },
+                        controlSystem = controlSystem,
+                        onControlSystemChange = { controlSystem = it },
+                        axisCount = axisCount,
+                        onAxisCountChange = { axisCount = it },
+                        tableDiameter = tableDiameter,
+                        onTableDiameterChange = { tableDiameter = it },
+                        maxTurningDiameter = maxTurningDiameter,
+                        onMaxTurningDiameterChange = { maxTurningDiameter = it },
+                        maxTurningHeight = maxTurningHeight,
+                        onMaxTurningHeightChange = { maxTurningHeight = it },
+                        maxTableLoad = maxTableLoad,
+                        onMaxTableLoadChange = { maxTableLoad = it },
+                        spindleSpeed = spindleSpeed,
+                        onSpindleSpeedChange = { spindleSpeed = it },
+                        liveTooling = liveTooling,
+                        onLiveToolingChange = { liveTooling = it }
+                    )
+
+                    "Double Column VMC" -> DoubleColumnVMCForm(
+                        xTravel = xTravel,
+                        onXTravelChange = { xTravel = it },
+                        yTravel = yTravel,
+                        onYTravelChange = { yTravel = it },
+                        zTravel = zTravel,
+                        onZTravelChange = { zTravel = it },
+                        spindleTaper = spindleTaper,
+                        onSpindleTaperChange = { spindleTaper = it },
+                        controlSystem = controlSystem,
+                        onControlSystemChange = { controlSystem = it },
+                        axisCount = axisCount,
+                        onAxisCountChange = { axisCount = it },
+                        columnDistance = columnDistance,
+                        onColumnDistanceChange = { columnDistance = it },
+                        tableSize = tableSize,
+                        onTableSizeChange = { tableSize = it },
+                        maxTableLoad = maxTableLoad,
+                        onMaxTableLoadChange = { maxTableLoad = it },
+                        spindleSpeed = spindleSpeed,
+                        onSpindleSpeedChange = { spindleSpeed = it },
+                        atcCapacity = atcCapacity,
+                        onAtcCapacityChange = { atcCapacity = it }
+                    )
+
+                    "Turnmill" -> TurnmillForm(
+                        xTravel = xTravel,
+                        onXTravelChange = { xTravel = it },
+                        yTravel = yTravel,
+                        onYTravelChange = { yTravel = it },
+                        zTravel = zTravel,
+                        onZTravelChange = { zTravel = it },
+                        spindleTaper = spindleTaper,
+                        onSpindleTaperChange = { spindleTaper = it },
+                        controlSystem = controlSystem,
+                        onControlSystemChange = { controlSystem = it },
+                        axisCount = axisCount,
+                        onAxisCountChange = { axisCount = it },
+                        maxTurningDiameter = maxTurningDiameter,
+                        onMaxTurningDiameterChange = { maxTurningDiameter = it },
+                        maxTurningLength = maxTurningLength,
+                        onMaxTurningLengthChange = { maxTurningLength = it },
+                        chuckSize = chuckSize,
+                        onChuckSizeChange = { chuckSize = it },
+                        spindleBore = spindleBore,
+                        onSpindleBoreChange = { spindleBore = it },
+                        spindleSpeed = spindleSpeed,
+                        onSpindleSpeedChange = { spindleSpeed = it },
+                        millingSpindleSpeed = millingSpindleSpeed,
+                        onMillingSpindleSpeedChange = { millingSpindleSpeed = it },
+                        subSpindle = subSpindle,
+                        onSubSpindleChange = { subSpindle = it }
+                    )
+
+                    "Gear Machines" -> GearMachineForm(
+                        gearMachineType = gearMachineType,
+                        onGearMachineTypeChange = { gearMachineType = it },
+                        controlSystem = controlSystem,
+                        onControlSystemChange = { controlSystem = it },
+                        axisCount = axisCount,
+                        onAxisCountChange = { axisCount = it },
+                        maxModule = maxModule,
+                        onMaxModuleChange = { maxModule = it },
+                        maxWorkpieceDiameter = maxWorkpieceDiameter,
+                        onMaxWorkpieceDiameterChange = { maxWorkpieceDiameter = it },
+                        maxFaceWidth = maxFaceWidth,
+                        onMaxFaceWidthChange = { maxFaceWidth = it },
+                        maxHelixAngle = maxHelixAngle,
+                        onMaxHelixAngleChange = { maxHelixAngle = it }
+                    )
+
+                    "Press Machines" -> PressMachineForm(
+                        pressType = pressType,
+                        onPressTypeChange = { pressType = it },
+                        pressCapacity = pressCapacity,
+                        onPressCapacityChange = { pressCapacity = it },
+                        strokeLength = strokeLength,
+                        onStrokeLengthChange = { strokeLength = it },
+                        shutHeight = shutHeight,
+                        onShutHeightChange = { shutHeight = it },
+                        bedSize = bedSize,
+                        onBedSizeChange = { bedSize = it },
+                        strokesPerMinute = strokesPerMinute,
+                        onStrokesPerMinuteChange = { strokesPerMinute = it },
+                        controlSystem = controlSystem,
+                        onControlSystemChange = { controlSystem = it }
+                    )
+
+                    "Horizontal Boring Machine" ->
                         ComingSoonSpecs(machineType)
 
                     else -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -690,6 +890,8 @@ fun updateMachine(
     spindleSpeed: String,
 
     imageUrl: String?,
+    /** Type-specific specs for the newer machine types (see [machineExtraSpecs]). */
+    extraSpecs: Map<String, Any> = emptyMap(),
     context: Context,
     onFailure: (Exception) -> Unit = {},
     onDone: () -> Unit
@@ -726,6 +928,7 @@ fun updateMachine(
         "controlSystem" to controlSystem,
         "axisCount" to axisCount
     )
+    data.putAll(extraSpecs)
 
     imageUrl?.let {
         data["imageUrl"] = it
@@ -915,4 +1118,90 @@ private fun MachineErrorBanner(message: String) {
         Spacer(Modifier.width(10.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = tone.content)
     }
+}
+
+
+// ---------------- NEW MACHINE TYPE SPECS ----------------
+
+/** Reads a spec stored as a number (or text) as editable text; blank when missing or 0. */
+private fun DocumentSnapshot.specText(key: String): String = when (val v = get(key)) {
+    null -> ""
+    is Number -> {
+        val d = v.toDouble()
+        if (d == 0.0) "" else if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
+    }
+    else -> v.toString().trim()
+}
+
+/** Whole numbers as Long, decimals as Double, blank / invalid as 0 (same idea as the older specs). */
+private fun numValue(s: String): Any {
+    val t = s.trim()
+    return t.toLongOrNull() ?: t.toDoubleOrNull() ?: 0L
+}
+
+/**
+ * Type-specific Firestore fields for VTL, Double Column VMC, Turnmill, Gear Machines and Press Machines.
+ * Only the selected type's fields are written; the reused fields (maxTurningDiameter, spindleSpeed, ...)
+ * are still written by the existing save code. Empty for VMC / HMC / CNC Turning Center.
+ */
+fun machineExtraSpecs(
+    machineType: String,
+    tableDiameter: String,
+    maxTurningHeight: String,
+    maxTableLoad: String,
+    liveTooling: Boolean,
+    columnDistance: String,
+    tableSize: String,
+    atcCapacity: String,
+    millingSpindleSpeed: String,
+    subSpindle: Boolean,
+    gearMachineType: String,
+    maxModule: String,
+    maxWorkpieceDiameter: String,
+    maxFaceWidth: String,
+    maxHelixAngle: String,
+    pressType: String,
+    pressCapacity: String,
+    strokeLength: String,
+    shutHeight: String,
+    bedSize: String,
+    strokesPerMinute: String
+): Map<String, Any> = when (machineType) {
+    "VTL" -> mapOf(
+        "tableDiameter" to numValue(tableDiameter),
+        "maxTurningHeight" to numValue(maxTurningHeight),
+        "maxTableLoad" to numValue(maxTableLoad),
+        "liveTooling" to liveTooling
+    )
+    "Double Column VMC" -> mapOf(
+        "columnDistance" to numValue(columnDistance),
+        "tableSize" to tableSize.trim(),
+        "maxTableLoad" to numValue(maxTableLoad),
+        "atcCapacity" to numValue(atcCapacity)
+    )
+    "Turnmill" -> mapOf(
+        "millingSpindleSpeed" to numValue(millingSpindleSpeed),
+        "subSpindle" to subSpindle
+    )
+    "Gear Machines" -> mapOf(
+        "gearMachineType" to gearMachineType,
+        "maxModule" to numValue(maxModule),
+        "maxWorkpieceDiameter" to numValue(maxWorkpieceDiameter),
+        "maxFaceWidth" to numValue(maxFaceWidth),
+        "maxHelixAngle" to numValue(maxHelixAngle),
+        // Not asked for gear machines: clear the form defaults so cards don't show them.
+        "spindleTaper" to ""
+    )
+    "Press Machines" -> mapOf(
+        "pressType" to pressType,
+        "pressCapacity" to numValue(pressCapacity),
+        "strokeLength" to numValue(strokeLength),
+        "shutHeight" to numValue(shutHeight),
+        "bedSize" to bedSize.trim(),
+        "strokesPerMinute" to numValue(strokesPerMinute),
+        // Not asked for presses: clear the form defaults so cards don't show them.
+        "spindleTaper" to "",
+        "axisCount" to ""
+    )
+    else -> emptyMap()
 }

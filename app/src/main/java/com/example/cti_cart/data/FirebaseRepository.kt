@@ -358,7 +358,9 @@ object FirebaseRepository {
 
         imageUri: Uri,
         onSuccess: () -> Unit,
-        onFailure: (Exception?) -> Unit
+        onFailure: (Exception?) -> Unit,
+        /** Type-specific specs for the newer machine types (VTL, Double Column VMC, Turnmill, Gear, Press). */
+        extraSpecs: Map<String, Any> = emptyMap()
     ) {
         val userId = auth.currentUser?.uid
 
@@ -405,6 +407,7 @@ object FirebaseRepository {
 
                     "createdAt" to System.currentTimeMillis()
                 )
+                machineData.putAll(extraSpecs)
 
                 firestore.collection("machines")
                     .add(machineData)

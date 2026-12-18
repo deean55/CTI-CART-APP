@@ -75,41 +75,111 @@ private fun Map<String, Any>.num(key: String): String {
 
 fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): MachineUi {
     val type = machine.str("machineType")
-    val isTurning = type.contains("turn", ignoreCase = true)
-    val isHmc = type.equals("HMC", ignoreCase = true)
+    val t = type.trim().lowercase()
+    val isHmc = t == "hmc"
 
     val specs = mutableListOf<String>()
-
-    if (isTurning) {
-        machine.num("maxTurningDiameter").takeIf { it.isNotEmpty() }?.let { specs += "Max Ø $it mm" }
-        machine.num("maxTurningLength").takeIf { it.isNotEmpty() }?.let { specs += "Length $it mm" }
-        machine.num("chuckSize").takeIf { it.isNotEmpty() }?.let { specs += "Chuck $it\"" }
+    fun addNum(key: String, prefix: String = "", suffix: String = "") {
+        machine.num(key).takeIf { it.isNotEmpty() }?.let { specs += "$prefix$it$suffix" }
     }
-
-    val travels = listOf("xTravel" to "X", "yTravel" to "Y", "zTravel" to "Z")
-        .mapNotNull { (k, axis) -> machine.num(k).takeIf { it.isNotEmpty() }?.let { axis to it } }
-    if (travels.isNotEmpty()) {
-        specs += if (travels.size >= 2) {
-            "${travels.joinToString(" × ") { it.first }} ${travels.joinToString(" × ") { it.second }} mm"
-        } else {
-            "${travels[0].first} travel ${travels[0].second} mm"
+    fun addStr(key: String, prefix: String = "", suffix: String = "") {
+        machine.str(key).takeIf { it.isNotEmpty() }?.let { specs += "$prefix$it$suffix" }
+    }
+    fun addTravel() {
+        val travels = listOf("xTravel" to "X", "yTravel" to "Y", "zTravel" to "Z")
+            .mapNotNull { (k, axis) -> machine.num(k).takeIf { it.isNotEmpty() }?.let { axis to it } }
+        if (travels.isNotEmpty()) {
+            specs += if (travels.size >= 2) {
+                "${travels.joinToString(" × ") { it.first }} ${travels.joinToString(" × ") { it.second }} mm"
+            } else {
+                "${travels[0].first} travel ${travels[0].second} mm"
+            }
         }
     }
-
-    machine.str("axisCount").takeIf { it.isNotEmpty() }?.let { specs += it }
-    machine.str("spindleTaper").takeIf { it.isNotEmpty() }?.let { specs += it }
-    machine.str("controlSystem").takeIf { it.isNotEmpty() }?.let { specs += it }
-
-    if (isTurning) {
-        machine.num("spindleBore").takeIf { it.isNotEmpty() }?.let { specs += "Bore $it mm" }
-        machine.num("spindleSpeed").takeIf { it.isNotEmpty() }?.let { specs += "$it RPM" }
+    fun addControl() {
+        addStr("axisCount")
+        addStr("spindleTaper")
+        addStr("controlSystem")
     }
-    if (isHmc) {
-        machine.num("palletSize").takeIf { it.isNotEmpty() }?.let { specs += "Pallet $it mm" }
-        machine.num("numberOfPallets").takeIf { it.isNotEmpty() }?.let { specs += "$it pallets" }
-        if (machine["bAxis"] == true) {
-            val deg = machine.str("bAxisDegree")
-            specs += if (deg.isNotEmpty() && deg != "0") "B axis $deg°" else "B axis"
+    /** Table size / bed size text; adds "mm" only when the text has no unit yet. */
+    fun addSize(key: String, prefix: String) {
+        val v = machine.str(key)
+        if (v.isNotEmpty()) specs += prefix + v + if (v.any { it.isLetter() }) "" else " mm"
+    }
+
+    when (t) {
+        "vtl" -> {
+            addNum("tableDiameter", "Table Ø ", " mm")
+            addNum("maxTurningDiameter", "Max Ø ", " mm")
+            addNum("maxTurningHeight", "Height ", " mm")
+            addTravel()
+            addNum("maxTableLoad", "Load ", " kg")
+            addNum("spindleSpeed", "", " RPM")
+            if (machine["liveTooling"] == true) specs += "Live tooling"
+            addControl()
+        }
+        "double column vmc" -> {
+            addTravel()
+            addNum("columnDistance", "Columns ", " mm")
+            addSize("tableSize", "Table ")
+            addNum("maxTableLoad", "Load ", " kg")
+            addNum("atcCapacity", "ATC ", " tools")
+            addNum("spindleSpeed", "", " RPM")
+            addControl()
+        }
+        "turnmill" -> {
+            addNum("maxTurningDiameter", "Max Ø ", " mm")
+            addNum("maxTurningLength", "Length ", " mm")
+            addNum("chuckSize", "Chuck ", "\"")
+            addTravel()
+            addControl()
+            addNum("spindleBore", "Bore ", " mm")
+            addNum("spindleSpeed", "", " RPM")
+            addNum("millingSpindleSpeed", "Mill ", " RPM")
+            if (machine["subSpindle"] == true) specs += "Sub-spindle"
+        }
+        "gear machines" -> {
+            addStr("gearMachineType")
+            addNum("maxModule", "Module ", " mm")
+            addNum("maxWorkpieceDiameter", "Workpiece Ø ", " mm")
+            addNum("maxFaceWidth", "Face ", " mm")
+            addNum("maxHelixAngle", "Helix ", "°")
+            addStr("axisCount")
+            addStr("controlSystem")
+        }
+        "press machines" -> {
+            addStr("pressType")
+            addNum("pressCapacity", "", " Ton")
+            addNum("strokeLength", "Stroke ", " mm")
+            addNum("shutHeight", "Shut ", " mm")
+            addSize("bedSize", "Bed ")
+            addNum("strokesPerMinute", "", " SPM")
+            addStr("controlSystem")
+        }
+        else -> {
+            // Existing types: VMC, HMC, CNC Turning Center, Horizontal Boring Machine (unchanged).
+            val isTurning = type.contains("turn", ignoreCase = true)
+            if (isTurning) {
+                machine.num("maxTurningDiameter").takeIf { it.isNotEmpty() }?.let { specs += "Max Ø $it mm" }
+                machine.num("maxTurningLength").takeIf { it.isNotEmpty() }?.let { specs += "Length $it mm" }
+                machine.num("chuckSize").takeIf { it.isNotEmpty() }?.let { specs += "Chuck $it\"" }
+            }
+
+            addTravel()
+            addControl()
+
+            if (isTurning) {
+                machine.num("spindleBore").takeIf { it.isNotEmpty() }?.let { specs += "Bore $it mm" }
+                machine.num("spindleSpeed").takeIf { it.isNotEmpty() }?.let { specs += "$it RPM" }
+            }
+            if (isHmc) {
+                machine.num("palletSize").takeIf { it.isNotEmpty() }?.let { specs += "Pallet $it mm" }
+                machine.num("numberOfPallets").takeIf { it.isNotEmpty() }?.let { specs += "$it pallets" }
+                if (machine["bAxis"] == true) {
+                    val deg = machine.str("bAxisDegree")
+                    specs += if (deg.isNotEmpty() && deg != "0") "B axis $deg°" else "B axis"
+                }
+            }
         }
     }
 
