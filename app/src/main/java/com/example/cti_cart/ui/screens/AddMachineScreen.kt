@@ -17,6 +17,13 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.filled.PhotoLibrary
+import com.example.cti_cart.ui.components.machinePhotoUrls
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -187,8 +194,13 @@ private fun AddMachineContent(
     var controlSystem by remember { mutableStateOf("Fanuc") }
     var axisCount by remember { mutableStateOf("3 Axis") }
 
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
-    var existingImageUrl by remember { mutableStateOf<String?>(null) }
+    // Photos in display order (first = cover). Each entry is either an already-saved https URL
+    // or a newly picked local content:// Uri, stored as text so it survives rotation.
+    var photos by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // Photos that were on the machine when Edit opened (used to delete removed files after saving).
+    var originalPhotos by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var photosLoaded by rememberSaveable { mutableStateOf(false) }
+    var uploadProgress by remember { mutableStateOf("") }
 
     var isLoading by remember { mutableStateOf(false) }
     var isEditMode = machineId != null
@@ -265,9 +277,12 @@ private fun AddMachineContent(
                     bedSize = it.specText("bedSize")
                     strokesPerMinute = it.specText("strokesPerMinute")
 
-                    existingImageUrl =
-                        it.getString("imageUrl")
-                            ?: (it.get("images") as? List<*>)?.firstOrNull() as? String
+                    if (!photosLoaded) {
+                        val saved = machinePhotoUrls(it.data ?: emptyMap())
+                        photos = saved
+                        originalPhotos = saved
+                        photosLoaded = true
+                    }
 
                     isLoading = false
                 }
@@ -280,10 +295,49 @@ private fun AddMachineContent(
 
     // ---------------- IMAGE PICKER (gallery + camera) ----------------
 
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) imageUri = uri
+    fun addPhotos(uris: List<Uri>) {
+        val fresh = uris.map { it.toString() }.filter { it !in photos }.distinct()
+        val room = MAX_MACHINE_PHOTOS - photos.size
+        if (fresh.size > room) {
+            Toast.makeText(
+                context,
+                "You can add up to $MAX_MACHINE_PHOTOS photos per machine" +
+                    if (room > 0) "; only the first $room were added" else "",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        if (room > 0) photos = photos + fresh.take(room)
+    }
+
+    // System photo picker, multi-select. Falls back to the document picker on older phones.
+    val galleryMultiLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(MAX_MACHINE_PHOTOS)
+    ) { uris -> addPhotos(uris) }
+
+    // Used when only one slot is left (the multi picker needs a limit of at least 2).
+    val gallerySingleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) addPhotos(listOf(uri)) }
+
+    fun launchGallery() {
+        val room = MAX_MACHINE_PHOTOS - photos.size
+        if (room <= 0) {
+            Toast.makeText(context, "You can add up to $MAX_MACHINE_PHOTOS photos per machine", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            if (room == 1) {
+                gallerySingleLauncher.launch(
+                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            } else {
+                galleryMultiLauncher.launch(
+                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+        } catch (e: Exception) {
+            Toast.makeText(context, "Couldn't open gallery: " + (e.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+        }
     }
 
     var showImageSheet by remember { mutableStateOf(false) }
@@ -293,7 +347,7 @@ private fun AddMachineContent(
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         val captured = pendingCameraUri
         if (success && captured != null) {
-            imageUri = captured
+            addPhotos(listOf(captured))
         } else if (captured != null) {
             runCatching { context.contentResolver.delete(captured, null, null) }
         }
@@ -301,6 +355,10 @@ private fun AddMachineContent(
     }
 
     fun launchCamera() {
+        if (photos.size >= MAX_MACHINE_PHOTOS) {
+            Toast.makeText(context, "You can add up to $MAX_MACHINE_PHOTOS photos per machine", Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
             val uri = createCameraImageUri(context, "machine")
             pendingCameraUri = uri
@@ -347,71 +405,33 @@ private fun AddMachineContent(
                     return@submit
                 }
 
+                if (photos.isEmpty()) {
+                    Toast.makeText(context, "Add at least one photo", Toast.LENGTH_SHORT).show()
+                    saveShake.shake()
+                    flashPhoto++
+                    return@submit
+                }
+
                 isLoading = true
+                uploadProgress = ""
 
-                // 🔥 EDIT MODE
-                if (isEditMode) {
+                val snapshot = photos.take(MAX_MACHINE_PHOTOS)
+                val localPhotos = snapshot.filter { !isRemotePhoto(it) }
+                val total = localPhotos.size
+                if (total > 0) uploadProgress = "Uploading photo 1 of $total…"
+                val genericError = "Couldn't save the machine. Please check your connection and try again."
 
-                    if (imageUri != null) {
-                        // New image → upload first
-                        FirebaseRepository.uploadImage(
-                            uri = imageUri!!,
-                            onSuccess = { newUrl ->
+                fun failSave(message: String, newlyUploaded: List<String> = emptyList()) {
+                    // Don't leave orphaned uploads behind when the Firestore write fails.
+                    if (newlyUploaded.isNotEmpty()) FirebaseRepository.deleteStorageFiles(newlyUploaded)
+                    isLoading = false
+                    uploadProgress = ""
+                    saveError = message
+                }
 
-                                updateMachine(
-                                    machineId = machineId!!,
-                                    name = machineName,
-                                    rate = hourlyRate,
-                                    utilization = utilization,
-
-                                    machineType = machineType,
-
-                                    xTravel = xTravel,
-                                    yTravel = yTravel,
-                                    zTravel = zTravel,
-
-
-                                    spindleTaper = spindleTaper,
-                                    controlSystem = controlSystem,
-                                    axisCount = axisCount,
-
-                                    // HMC
-                                    palletSize = palletSize,
-                                    numberOfPallets = numberOfPallets,
-                                    bAxis = bAxis,
-                                    bAxisDegree = bAxisDegree,
-
-                                    imageUrl = newUrl,
-
-                                    // TURNING CENTRE
-                                    maxTurningDiameter = maxTurningDiameter,
-                                    maxTurningLength = maxTurningLength,
-                                    chuckSize = chuckSize,
-                                    spindleBore = spindleBore,
-                                    spindleSpeed = spindleSpeed,
-                                    context = context,
-                                    extraSpecs = extraSpecs(),
-                                    onFailure = {
-                                        isLoading = false
-                                        saveError = it.message ?: "Couldn't save the machine. Please check your connection and try again."
-                                    }
-                                ) {
-                                    isLoading = false
-                                    machinesState.reload()
-                                    Toast.makeText(
-                                        context,
-                                        "Machine Updated",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            onFailure = {
-                                isLoading = false
-                                saveError = it.message ?: "Couldn't save the machine. Please check your connection and try again."
-                            }
-                        )
-                    } else {
-                        // No new image → keep old
+                fun saveWithUrls(finalUrls: List<String>, newlyUploaded: List<String>) {
+                    uploadProgress = "Saving…"
+                    if (isEditMode) {
                         updateMachine(
                             machineId = machineId!!,
                             name = machineName,
@@ -434,7 +454,7 @@ private fun AddMachineContent(
                             bAxis = bAxis,
                             bAxisDegree = bAxisDegree,
 
-                            imageUrl = existingImageUrl,
+                            imageUrls = finalUrls,
 
                             // TURNING CENTRE
                             maxTurningDiameter = maxTurningDiameter,
@@ -444,69 +464,82 @@ private fun AddMachineContent(
                             spindleSpeed = spindleSpeed,
                             context = context,
                             extraSpecs = extraSpecs(),
-                            onFailure = {
-                                isLoading = false
-                                saveError = it.message ?: "Couldn't save the machine. Please check your connection and try again."
-                            }
-                        )  {
+                            onFailure = { failSave(it.message ?: genericError, newlyUploaded) }
+                        ) {
+                            // Remove Storage files of photos the user deleted (best effort).
+                            FirebaseRepository.deleteStorageFiles(originalPhotos.filter { it !in finalUrls })
+                            originalPhotos = finalUrls
+                            photos = finalUrls
                             isLoading = false
+                            uploadProgress = ""
                             machinesState.reload()
                             Toast.makeText(context, "Machine Updated", Toast.LENGTH_SHORT).show()
                         }
-                    }
+                    } else {
+                        FirebaseRepository.createMachineWithPhotoUrls(
+                            name = machineName,
+                            rate = hourlyRate,
+                            utilization = utilization,
 
+                            machineType = machineType,
+
+                            xTravel = xTravel,
+                            yTravel = yTravel,
+                            zTravel = zTravel,
+
+                            spindleTaper = spindleTaper,
+                            controlSystem = controlSystem,
+                            axisCount = axisCount,
+
+                            // HMC
+                            palletSize = palletSize,
+                            numberOfPallets = numberOfPallets,
+                            bAxis = bAxis,
+                            bAxisDegree = bAxisDegree,
+
+                            // TURNING CENTRE
+                            maxTurningDiameter = maxTurningDiameter,
+                            maxTurningLength = maxTurningLength,
+                            chuckSize = chuckSize,
+                            spindleBore = spindleBore,
+                            spindleSpeed = spindleSpeed,
+                            extraSpecs = extraSpecs(),
+
+                            imageUrls = finalUrls,
+                            onSuccess = {
+                                isLoading = false
+                                uploadProgress = ""
+                                machinesState.reload()
+                                Toast.makeText(context, "Machine Added", Toast.LENGTH_SHORT).show()
+                                machineName = ""
+                                hourlyRate = ""
+                                utilization = ""
+                                photos = emptyList()
+                            },
+                            onFailure = { failSave(it.message ?: genericError, newlyUploaded) }
+                        )
+                    }
+                }
+
+                if (localPhotos.isEmpty()) {
+                    saveWithUrls(snapshot, emptyList())
                 } else {
-                    // 🔥 ADD MODE
-                    if (imageUri == null) {
-                        Toast.makeText(context, "Select an image", Toast.LENGTH_SHORT).show()
-                        isLoading = false
-                        saveShake.shake()
-                        flashPhoto++
-                        return@submit
-                    }
-
-                    FirebaseRepository.uploadMachineWithImage(
-                        name = machineName,
-                        rate = hourlyRate,
-                        utilization = utilization,
-
-                        machineType = machineType,
-
-                        xTravel = xTravel,
-                        yTravel = yTravel,
-                        zTravel = zTravel,
-
-                        spindleTaper = spindleTaper,
-                        controlSystem = controlSystem,
-                        axisCount = axisCount,
-
-                        // HMC
-                        palletSize = palletSize,
-                        numberOfPallets = numberOfPallets,
-                        bAxis = bAxis,
-                        bAxisDegree = bAxisDegree,
-
-                        // TURNING CENTRE
-                        maxTurningDiameter = maxTurningDiameter,
-                        maxTurningLength = maxTurningLength,
-                        chuckSize = chuckSize,
-                        spindleBore = spindleBore,
-                        spindleSpeed = spindleSpeed,
-                        extraSpecs = extraSpecs(),
-
-                        imageUri = imageUri!!,
-                        onSuccess = {
-                            isLoading = false
-                            machinesState.reload()
-                            Toast.makeText(context, "Machine Added", Toast.LENGTH_SHORT).show()
-                            machineName = ""
-                            hourlyRate = ""
-                            utilization = ""
-                            imageUri = null
+                    // Upload only the newly picked photos, then put them back in their places in the list.
+                    FirebaseRepository.uploadImagesInOrder(
+                        uris = localPhotos.map { Uri.parse(it) },
+                        onProgress = { done, t ->
+                            uploadProgress = if (done < t) "Uploading photo " + (done + 1) + " of $t…" else "Saving…"
                         },
-                        onFailure = {
+                        onSuccess = { uploaded ->
+                            var next = 0
+                            val finalUrls = snapshot.map { p -> if (isRemotePhoto(p)) p else uploaded[next++] }
+                            saveWithUrls(finalUrls, uploaded)
+                        },
+                        onFailure = { e, failedIndex ->
                             isLoading = false
-                            saveError = it?.message ?: "Couldn't save the machine. Please check your connection and try again."
+                            uploadProgress = ""
+                            saveError = "Couldn't upload photo $failedIndex of $total. Nothing was saved. " +
+                                (e.message ?: "Please check your connection and try again.")
                         }
                     )
                 }
@@ -571,13 +604,21 @@ private fun AddMachineContent(
                 }
             }
 
-            // -------- PHOTO --------
-            FormSectionCard("Photo", Icons.Filled.PhotoCamera) {
+            // -------- PHOTOS --------
+            FormSectionCard("Photos", Icons.Filled.PhotoCamera) {
                 Box(Modifier.errorFlash(flashPhoto, com.example.cti_cart.ui.theme.CtiShapes.card)) {
-                    MachinePhotoPicker(
-                        newUri = imageUri,
-                        existingUrl = existingImageUrl,
-                        onClick = { showImageSheet = true }
+                    MachinePhotosPicker(
+                        photos = photos,
+                        enabled = !isLoading,
+                        onAdd = { showImageSheet = true },
+                        onCamera = { launchCamera() },
+                        onGallery = { launchGallery() },
+                        onRemove = { index -> photos = photos.filterIndexed { i, _ -> i != index } },
+                        onMakeCover = { index ->
+                            if (index in photos.indices) {
+                                photos = listOf(photos[index]) + photos.filterIndexed { i, _ -> i != index }
+                            }
+                        }
                     )
                 }
             }
@@ -831,7 +872,11 @@ private fun AddMachineContent(
                     Spacer(Modifier.height(10.dp))
                 }
                 CtiButton(
-                    text = if (isEditMode) "Update machine" else "Save machine",
+                    text = when {
+                        isLoading && uploadProgress.isNotEmpty() -> uploadProgress
+                        isEditMode -> "Update machine"
+                        else -> "Save machine"
+                    },
                     onClick = submit,
                     enabled = !isLoading,
                     loading = isLoading,
@@ -843,7 +888,7 @@ private fun AddMachineContent(
 
     if (showImageSheet) {
         ImageSourceSheet(
-            title = "Machine photo",
+            title = "Add machine photos",
             onDismiss = { showImageSheet = false },
             onCamera = {
                 showImageSheet = false
@@ -851,7 +896,7 @@ private fun AddMachineContent(
             },
             onGallery = {
                 showImageSheet = false
-                launcher.launch("image/*")
+                launchGallery()
             }
         )
     }
@@ -889,7 +934,8 @@ fun updateMachine(
     spindleBore: String,
     spindleSpeed: String,
 
-    imageUrl: String?,
+    /** Photos in display order (cover first); already-saved URLs and newly uploaded ones. */
+    imageUrls: List<String>,
     /** Type-specific specs for the newer machine types (see [machineExtraSpecs]). */
     extraSpecs: Map<String, Any> = emptyMap(),
     context: Context,
@@ -930,10 +976,10 @@ fun updateMachine(
     )
     data.putAll(extraSpecs)
 
-    imageUrl?.let {
-        data["imageUrl"] = it
-        data["images"] = listOf(it)
-    }
+    val cleanPhotos = imageUrls.filter { it.isNotBlank() }.distinct()
+    data["imageUrls"] = cleanPhotos
+    data["images"] = cleanPhotos
+    data["imageUrl"] = cleanPhotos.firstOrNull().orEmpty()
 
     FirebaseRepository.firestore
         .collection("machines")
@@ -1009,68 +1055,240 @@ private fun MachineTypeChip(
     }
 }
 
-/** Photo card: wide thumbnail when a photo is chosen / already saved, drop zone otherwise. */
+/** Maximum photos per machine. */
+internal const val MAX_MACHINE_PHOTOS = 6
+
+/** True for photos already stored in Firebase Storage (https URL); false for newly picked local Uris. */
+internal fun isRemotePhoto(value: String): Boolean =
+    value.startsWith("https://") || value.startsWith("http://")
+
+/**
+ * Multi-photo picker: horizontally scrolling glass thumbnails with a remove (x) button,
+ * a gold "Cover" badge on the first photo and a star on the others to make them the cover.
+ * Camera / Gallery buttons stay visible until [MAX_MACHINE_PHOTOS] photos are added.
+ */
 @Composable
-private fun MachinePhotoPicker(
-    newUri: Uri?,
-    existingUrl: String?,
-    onClick: () -> Unit
+internal fun MachinePhotosPicker(
+    photos: List<String>,
+    enabled: Boolean = true,
+    onAdd: () -> Unit,
+    onCamera: () -> Unit = onAdd,
+    onGallery: () -> Unit = onAdd,
+    onRemove: (Int) -> Unit,
+    onMakeCover: (Int) -> Unit
 ) {
     val c = CtiTheme.colors
-    val model: Any? = newUri ?: existingUrl?.takeIf { it.isNotBlank() }
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(190.dp)
-            .clip(shape)
-            .background(c.surfaceTint)
-            .border(1.dp, if (model != null) c.hairline else c.accentOnSurface.copy(alpha = 0.35f), shape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (model != null) {
-            AsyncImage(
-                model = model,
-                contentDescription = "Machine photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+    val count = photos.size
+    val canAdd = count < MAX_MACHINE_PHOTOS
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "$count / $MAX_MACHINE_PHOTOS photos",
+                style = MaterialTheme.typography.labelLarge,
+                color = c.accentOnSurface
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(10.dp)
-                    .clip(CtiShapes.pill)
-                    .background(c.surface.copy(alpha = 0.92f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(Icons.Filled.PhotoCamera, null, tint = c.accentOnSurface, modifier = Modifier.size(16.dp))
-                Text("Change photo", color = c.ink, style = MaterialTheme.typography.labelMedium)
-            }
-            if (newUri != null) {
+            Spacer(Modifier.weight(1f))
+            if (count > 1) {
                 Text(
-                    "New photo",
-                    color = c.onAccent,
+                    "Tap the star to change cover",
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                        .clip(CtiShapes.pill)
-                        .background(c.accent)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                    color = c.inkMute
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        if (count == 0) {
+            val shape = RoundedCornerShape(18.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(c.surfaceTint)
+                    .border(1.dp, c.accentOnSurface.copy(alpha = 0.35f), shape)
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onAdd)
+                    .padding(vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                IconBadge(Icons.Filled.AddAPhoto, c.accentOnSurface, size = 52.dp)
+                Spacer(Modifier.height(10.dp))
+                Text("Add machine photos", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                Text(
+                    "Take photos or choose up to $MAX_MACHINE_PHOTOS from gallery",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.inkMute
                 )
             }
         } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconBadge(Icons.Filled.AddAPhoto, c.accentOnSurface, size = 52.dp)
-                Spacer(Modifier.height(10.dp))
-                Text("Add machine photo", style = MaterialTheme.typography.titleSmall, color = c.ink)
-                Text(
-                    "Take a photo or choose from gallery",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.inkMute
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                itemsIndexed(photos) { index, photo ->
+                    MachinePhotoThumb(
+                        model = if (isRemotePhoto(photo)) photo else Uri.parse(photo),
+                        isCover = index == 0,
+                        isNew = !isRemotePhoto(photo),
+                        enabled = enabled,
+                        onRemove = { onRemove(index) },
+                        onMakeCover = { onMakeCover(index) }
+                    )
+                }
+                if (canAdd) {
+                    item {
+                        val shape = RoundedCornerShape(16.dp)
+                        Column(
+                            modifier = Modifier
+                                .size(width = 104.dp, height = 124.dp)
+                                .clip(shape)
+                                .background(c.surfaceTint)
+                                .border(1.dp, c.accentOnSurface.copy(alpha = 0.45f), shape)
+                                .clickable(enabled = enabled, role = Role.Button, onClick = onAdd),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Filled.AddAPhoto, null, tint = c.accentOnSurface, modifier = Modifier.size(26.dp))
+                            Spacer(Modifier.height(6.dp))
+                            Text("Add photo", color = c.accentOnSurface, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (count > 0 && canAdd) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PhotoSourceButton(
+                    icon = Icons.Filled.PhotoCamera,
+                    label = "Camera",
+                    enabled = enabled,
+                    onClick = onCamera,
+                    modifier = Modifier.weight(1f)
+                )
+                PhotoSourceButton(
+                    icon = Icons.Filled.PhotoLibrary,
+                    label = "Gallery",
+                    enabled = enabled,
+                    onClick = onGallery,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        } else if (!canAdd) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Photo limit reached. Remove a photo to add another.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.inkMute
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotoSourceButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = CtiTheme.colors
+    Row(
+        modifier = modifier
+            .height(42.dp)
+            .clip(CtiShapes.pill)
+            .background(c.surfaceTint)
+            .border(1.dp, c.accentOnSurface.copy(alpha = 0.4f), CtiShapes.pill)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, null, tint = c.accentOnSurface, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = c.ink, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** One thumbnail in the picker strip. */
+@Composable
+private fun MachinePhotoThumb(
+    model: Any,
+    isCover: Boolean,
+    isNew: Boolean,
+    enabled: Boolean,
+    onRemove: () -> Unit,
+    onMakeCover: () -> Unit
+) {
+    val c = CtiTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier
+            .size(width = 104.dp, height = 124.dp)
+            .clip(shape)
+            .background(c.surfaceTint)
+            .border(
+                if (isCover) 1.5.dp else 1.dp,
+                if (isCover) c.accent else c.hairline,
+                shape
+            )
+    ) {
+        AsyncImage(
+            model = model,
+            contentDescription = if (isCover) "Cover photo" else "Machine photo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        // Remove
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(6.dp)
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.6f))
+                .border(1.dp, c.accent.copy(alpha = 0.6f), CircleShape)
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Remove photo", onClick = onRemove),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = "Remove photo", tint = Color.White, modifier = Modifier.size(15.dp))
+        }
+        if (isCover) {
+            Text(
+                "Cover",
+                color = c.onAccent,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .clip(CtiShapes.pill)
+                    .background(c.accent)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        } else {
+            // Make cover
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .border(1.dp, c.accent.copy(alpha = 0.6f), CircleShape)
+                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Make cover photo", onClick = onMakeCover),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.StarOutline, contentDescription = "Make cover photo", tint = c.accent, modifier = Modifier.size(16.dp))
+            }
+            if (isNew) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(c.accent)
                 )
             }
         }

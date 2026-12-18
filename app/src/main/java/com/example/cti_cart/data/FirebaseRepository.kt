@@ -361,6 +361,73 @@ object FirebaseRepository {
         onFailure: (Exception?) -> Unit,
         /** Type-specific specs for the newer machine types (VTL, Double Column VMC, Turnmill, Gear, Press). */
         extraSpecs: Map<String, Any> = emptyMap()
+    ) = uploadMachineWithImages(
+        name = name,
+        rate = rate,
+        utilization = utilization,
+        machineType = machineType,
+        xTravel = xTravel,
+        yTravel = yTravel,
+        zTravel = zTravel,
+        spindleTaper = spindleTaper,
+        controlSystem = controlSystem,
+        axisCount = axisCount,
+        palletSize = palletSize,
+        numberOfPallets = numberOfPallets,
+        bAxis = bAxis,
+        bAxisDegree = bAxisDegree,
+        maxTurningDiameter = maxTurningDiameter,
+        maxTurningLength = maxTurningLength,
+        chuckSize = chuckSize,
+        spindleBore = spindleBore,
+        spindleSpeed = spindleSpeed,
+        imageUris = listOf(imageUri),
+        onSuccess = onSuccess,
+        onFailure = onFailure,
+        extraSpecs = extraSpecs
+    )
+
+    /**
+     * Uploads every photo in [imageUris] (in order, to machines/{uid}/{uuid}.jpg) and then creates
+     * the machine document with imageUrls (all photos, cover first) and imageUrl / images
+     * (the cover) so older readers keep working. If any upload fails, the photos already uploaded
+     * in this attempt are deleted again and nothing is saved.
+     */
+    fun uploadMachineWithImages(
+        name: String,
+        rate: String,
+        utilization: String,
+
+        machineType: String,
+
+        xTravel: String,
+        yTravel: String,
+        zTravel: String,
+
+        spindleTaper: String,
+        controlSystem: String,
+        axisCount: String,
+
+        // HMC
+        palletSize: String,
+        numberOfPallets: String,
+        bAxis: Boolean,
+        bAxisDegree: String,
+
+        // TURNING CENTRE
+        maxTurningDiameter: String,
+        maxTurningLength: String,
+        chuckSize: String,
+        spindleBore: String,
+        spindleSpeed: String,
+
+        imageUris: List<Uri>,
+        onSuccess: () -> Unit,
+        onFailure: (Exception?) -> Unit,
+        /** Type-specific specs for the newer machine types (VTL, Double Column VMC, Turnmill, Gear, Press). */
+        extraSpecs: Map<String, Any> = emptyMap(),
+        /** Called after each photo finishes uploading: (done, total). */
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
     ) {
         val userId = auth.currentUser?.uid
 
@@ -369,9 +436,93 @@ object FirebaseRepository {
             return
         }
 
-        uploadImage(
-            uri = imageUri,
-            onSuccess = { imageUrl ->
+        uploadImagesInOrder(
+            uris = imageUris,
+            onProgress = onProgress,
+            onSuccess = { uploadedUrls ->
+                createMachineWithPhotoUrls(
+                    name = name,
+                    rate = rate,
+                    utilization = utilization,
+                    machineType = machineType,
+                    xTravel = xTravel,
+                    yTravel = yTravel,
+                    zTravel = zTravel,
+                    spindleTaper = spindleTaper,
+                    controlSystem = controlSystem,
+                    axisCount = axisCount,
+                    palletSize = palletSize,
+                    numberOfPallets = numberOfPallets,
+                    bAxis = bAxis,
+                    bAxisDegree = bAxisDegree,
+                    maxTurningDiameter = maxTurningDiameter,
+                    maxTurningLength = maxTurningLength,
+                    chuckSize = chuckSize,
+                    spindleBore = spindleBore,
+                    spindleSpeed = spindleSpeed,
+                    imageUrls = uploadedUrls,
+                    extraSpecs = extraSpecs,
+                    onSuccess = onSuccess,
+                    onFailure = { e ->
+                        deleteStorageFiles(uploadedUrls)
+                        onFailure(e)
+                    }
+                )
+            },
+            onFailure = { e, failedIndex ->
+                onFailure(
+                    Exception(
+                        "Couldn't upload photo $failedIndex of " +
+                            (if (imageUris.size == 1) "1" else imageUris.size.toString()) +
+                            ". Nothing was saved. " + (e.message ?: "Please check your connection and try again."),
+                        e
+                    )
+                )
+            }
+        )
+    }
+
+    /** Creates a machine document whose photos are already uploaded (URLs in display order, cover first). */
+    fun createMachineWithPhotoUrls(
+        name: String,
+        rate: String,
+        utilization: String,
+
+        machineType: String,
+
+        xTravel: String,
+        yTravel: String,
+        zTravel: String,
+
+        spindleTaper: String,
+        controlSystem: String,
+        axisCount: String,
+
+        // HMC
+        palletSize: String,
+        numberOfPallets: String,
+        bAxis: Boolean,
+        bAxisDegree: String,
+
+        // TURNING CENTRE
+        maxTurningDiameter: String,
+        maxTurningLength: String,
+        chuckSize: String,
+        spindleBore: String,
+        spindleSpeed: String,
+
+        imageUrls: List<String>,
+        extraSpecs: Map<String, Any> = emptyMap(),
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val userId = auth.currentUser?.uid
+        if (userId == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        run {
+                val imageUrl = imageUrls.firstOrNull().orEmpty()
 
                 val machineData = hashMapOf(
                     "supplierId" to userId,
@@ -403,7 +554,8 @@ object FirebaseRepository {
                     "spindleSpeed" to (spindleSpeed.toIntOrNull() ?: 0),
 
                     "imageUrl" to imageUrl,
-                    "images" to listOf(imageUrl),
+                    "images" to imageUrls,
+                    "imageUrls" to imageUrls,
 
                     "createdAt" to System.currentTimeMillis()
                 )
@@ -420,11 +572,7 @@ object FirebaseRepository {
                     .addOnFailureListener {
                         onFailure(it)
                     }
-            },
-            onFailure = {
-                onFailure(it)
-            }
-        )
+        }
     }
 
     // -------------------- SAVE RFQ --------------------
@@ -655,27 +803,66 @@ object FirebaseRepository {
             }
     }
 
+    /**
+     * Uploads [uris] one after another to machines/{uid}/{uuid}.jpg and returns the download URLs
+     * in the same order. On the first failure the files uploaded so far are removed and [onFailure]
+     * is called with the 1-based index of the photo that failed.
+     */
+    fun uploadImagesInOrder(
+        uris: List<Uri>,
+        onSuccess: (List<String>) -> Unit,
+        onFailure: (Exception, failedIndex: Int) -> Unit,
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ) {
+        val urls = mutableListOf<String>()
+        fun step(index: Int) {
+            if (index >= uris.size) {
+                onSuccess(urls.toList())
+                return
+            }
+            uploadImage(
+                uri = uris[index],
+                onSuccess = { url ->
+                    urls += url
+                    onProgress(index + 1, uris.size)
+                    step(index + 1)
+                },
+                onFailure = { e ->
+                    deleteStorageFiles(urls)
+                    onFailure(e, index + 1)
+                }
+            )
+        }
+        step(0)
+    }
+
+    /** Best-effort delete of Storage files by download URL (ignores files that are already gone). */
+    fun deleteStorageFiles(urls: Collection<String>) {
+        urls.filter { it.isNotBlank() }.distinct().forEach { url ->
+            try {
+                storage.getReferenceFromUrl(url).delete()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
     // -------------------- DELETE MACHINE --------------------
 
     fun deleteMachine(
         documentId: String,
         imageUrl: String?,
         onSuccess: () -> Unit,
-        onFailure: (Exception) -> Unit
+        onFailure: (Exception) -> Unit,
+        /** All photos of the machine (every one is removed from Storage). */
+        imageUrls: List<String> = emptyList()
     ) {
         firestore.collection("machines")
             .document(documentId)
             .delete()
             .addOnSuccessListener {
 
-                if (!imageUrl.isNullOrEmpty()) {
-                    try {
-                        val ref = storage.getReferenceFromUrl(imageUrl)
-                        ref.delete()
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
+                deleteStorageFiles(listOfNotNull(imageUrl) + imageUrls)
 
                 onSuccess()
             }

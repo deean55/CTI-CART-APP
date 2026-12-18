@@ -34,6 +34,7 @@ import com.example.cti_cart.data.FirebaseRepository
 import com.example.cti_cart.ui.components.MachineListCard
 import com.example.cti_cart.ui.components.MachineUi
 import com.example.cti_cart.ui.components.machineUiFrom
+import com.example.cti_cart.ui.components.machinePhotoUrls
 import com.example.cti_cart.ui.designsystem.CtiButton
 import com.example.cti_cart.ui.designsystem.CtiButtonStyle
 import com.example.cti_cart.ui.designsystem.EmptyState
@@ -140,6 +141,7 @@ internal fun deleteMachine(state: SupplierMachinesState, m: MachineUi, context: 
     FirebaseRepository.deleteMachine(
         documentId = m.id,
         imageUrl = raw?.let { imageUrlOf(it) } ?: m.imageUrl,
+        imageUrls = raw?.let { machinePhotoUrls(it) } ?: m.imageUrls,
         onSuccess = {
             Toast.makeText(context, "Machine deleted", Toast.LENGTH_SHORT).show()
             state.reload()

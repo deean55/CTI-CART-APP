@@ -1,6 +1,7 @@
 package com.example.cti_cart.ui.components
 
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,9 +57,24 @@ data class MachineUi(
     val utilization: String,
     val status: String,
     val specs: List<String>,
-    /** Every photo on the document (imageUrl first, then images[]), de-duplicated. */
+    /** Every photo on the document in display order (see [machinePhotoUrls]); the first is the cover. */
     val imageUrls: List<String> = emptyList()
 )
+
+private fun List<*>?.photoStrings(): List<String> =
+    this?.filterIsInstance<String>()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+
+/**
+ * Every photo of a machine, in display order (first = cover):
+ * `imageUrls` (written by the multi-photo build) when present, otherwise the older `imageUrl` /
+ * `images` fields. De-duplicated.
+ */
+fun machinePhotoUrls(machine: Map<String, Any>): List<String> {
+    val multi = (machine["imageUrls"] as? List<*>).photoStrings()
+    if (multi.isNotEmpty()) return multi.distinct()
+    val single = (machine["imageUrl"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    return (listOfNotNull(single) + (machine["images"] as? List<*>).photoStrings()).distinct()
+}
 
 private fun Map<String, Any>.str(key: String): String = when (val v = this[key]) {
     null -> ""
@@ -183,8 +200,8 @@ fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): Machin
         }
     }
 
-    val image = (machine["imageUrl"] as? String)?.takeIf { it.isNotBlank() }
-        ?: (machine["images"] as? List<*>)?.firstOrNull { it is String && it.isNotBlank() } as? String
+    val photos = machinePhotoUrls(machine)
+    val image = photos.firstOrNull()
 
     return MachineUi(
         id = machine.str("id").ifEmpty { documentId.orEmpty() },
@@ -195,8 +212,7 @@ fun machineUiFrom(machine: Map<String, Any>, documentId: String? = null): Machin
         utilization = machine.num("utilization"),
         status = machine.str("status"),
         specs = specs,
-        imageUrls = (listOfNotNull((machine["imageUrl"] as? String)?.takeIf { it.isNotBlank() }) +
-            ((machine["images"] as? List<*>)?.filterIsInstance<String>()?.filter { it.isNotBlank() } ?: emptyList())).distinct()
+        imageUrls = photos
     )
 }
 
@@ -283,7 +299,12 @@ fun MachinePhotoPager(
             }
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.38f))
+                .padding(horizontal = 7.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             repeat(imageUrls.size) { i ->
@@ -298,6 +319,20 @@ fun MachinePhotoPager(
                 )
             }
         }
+        // "2 / 4" counter in the top-right corner
+        val counter = "${pagerState.currentPage + 1} / ${imageUrls.size}"
+        Text(
+            counter,
+            color = c.accent,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f))
+                .border(1.dp, c.accent.copy(alpha = 0.55f), CircleShape)
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        )
     }
 }
 
@@ -343,13 +378,26 @@ fun MachineListCard(
     onDelete: (() -> Unit)? = null
 ) {
     val c = CtiTheme.colors
+    val photos = machine.imageUrls.ifEmpty { listOfNotNull(machine.imageUrl) }
+    val multiPhoto = photos.size > 1
     CtiCard(modifier = modifier.fillMaxWidth(), contentPadding = 14.dp) {
-        Row(verticalAlignment = Alignment.Top) {
+        if (multiPhoto) {
+            // Several photos: full-width banner carousel on top so swiping is easy,
+            // details underneath.
             MachinePhotoPager(
-                imageUrls = machine.imageUrls.ifEmpty { listOfNotNull(machine.imageUrl) },
-                modifier = Modifier.size(width = 108.dp, height = 124.dp)
+                imageUrls = photos,
+                modifier = Modifier.fillMaxWidth().height(190.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(verticalAlignment = Alignment.Top) {
+            if (!multiPhoto) {
+                MachinePhotoPager(
+                    imageUrls = photos,
+                    modifier = Modifier.size(width = 108.dp, height = 124.dp)
+                )
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
